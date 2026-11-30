@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.8 (2026-11-30) - knows much more
+
+- **SkyGlass AI can ask SkyForge** (inside SkyGlass): when you ask SkyGlass AI about anything forged, Claude asks SkyForge one sentence
+  and gets the worked-out plan back - every raw material with what you have and what is missing, every forge and craft step, the time
+  with your slots and Quick Forge. A goal is only proposed there; you apply it in SkyGlass with "Apply in SkyForge" (and can undo it).
+  The model can neither apply nor undo. No network in SkyForge for this - the rules answer.
+- **No daily limit, a smarter AI:** the limit of questions a day is gone; free questions are answered by Claude Opus 5.5, which thinks
+  them through (an answer can take up to about three minutes).
+- **Asks the web for everything else:** a question that is no command for SkyForge - any item, any part of SkyBlock, also with typos
+  ("wie bekomm ich terminatr") - goes to the same AI as SkyGlass AI: Claude searches the web thoroughly, reads the wiki pages and
+  knows every SkyBlock item from Hypixel's own list. No more "I cannot help"; the sources stand under the answer. A plan it gives can become your tasks with one Apply.
+
 ## 0.16.7 (2026-11-30) – settings: search, changed, reset
 
 - Search settings: one search field at the top of the settings finds every setting of every tab by its name, its note, its page

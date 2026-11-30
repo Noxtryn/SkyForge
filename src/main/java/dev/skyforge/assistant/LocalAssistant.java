@@ -144,6 +144,39 @@ public final class LocalAssistant {
 				new Reply.Action(l.t("Plan my day", "Plane meinen Tag"), Reply.Action.Kind.ASK, l.t("plan my day", "plane meinen Tag"))));
 	}
 
+	/**
+	 * A free answer of the online model (30.11.2026: a question that is no command for SkyForge): its paragraphs, the hosts of its
+	 * sources, and its "TODOS:" lines as tasks to Apply (like "Add as my tasks"). Pure, so the tests check it.
+	 */
+	public Reply freeAnswer(String answer, String hosts, Lang l) {
+		List<String> todos = new ArrayList<>();
+		StringBuilder words = new StringBuilder();
+		boolean inTodos = false;
+		for (String line : (answer == null ? "" : answer).split("\n")) {
+			String s = line.strip();
+			if (s.replace("*", "").equalsIgnoreCase("TODOS:")) {
+				inTodos = true;
+				continue;
+			}
+			if (inTodos) {
+				String t = s.replaceFirst("^(?:[-*•]|\\d{1,2}[.)])\\s+", "").replaceAll("\\s*\\((?:daily|täglich)\\)\\s*$", "").strip();
+				if (!t.isEmpty() && !t.equals(s) || s.startsWith("-")) {
+					if (!t.isEmpty() && todos.size() < 8) todos.add(t.length() > 80 ? t.substring(0, 79) + "…" : t);
+				}
+				continue;
+			}
+			words.append(line).append('\n');
+		}
+		List<Reply.Block> b = new ArrayList<>();
+		for (String para : words.toString().strip().split("\n\\s*\n")) if (!para.isBlank()) b.add(text(para.strip()));
+		if (b.isEmpty()) b.add(text("…"));
+		if (hosts != null && !hosts.isBlank()) b.add(new Reply.Text(l.t("Sources: ", "Quellen: ") + hosts, true));
+		if (todos.isEmpty()) return new Reply(Nlu.Intent.UNKNOWN, l, List.copyOf(b), null);
+		Reply p = propose(Nlu.Intent.ADD_TASKS, l, Changeset.of(new Changeset.AddTodos(todos)));
+		b.addAll(p.blocks());
+		return new Reply(Nlu.Intent.UNKNOWN, l, List.copyOf(b), p.pending());
+	}
+
 	private Reply propose(Nlu.Intent i, Lang l, Changeset cs) {
 		pending = cs;
 		List<Reply.Block> b = new ArrayList<>();

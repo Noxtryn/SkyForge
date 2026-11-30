@@ -16,15 +16,35 @@ import net.minecraft.client.gui.screens.Screen;
  * <li>"chats": the folder of the saved chats (format "skyglass-chat", {@code chat.ChatLog})</li>
  * <li>"context": a few lines for SkyGlass AI (AI 5): the goals, the next tasks, the forge slots - never names or the inventory</li>
  * <li>"settings": SkyForge's settings for SkyGlass's settings app ({@link SettingsExport}); "settings-saved": save after a change</li>
+ * <li>SkyForge as a tool of SkyGlass AI ({@link dev.skyforge.assistant.ToolTalk}, 30.11.2026): "ask" = true (it can be asked),
+ * "ask-begin" (a new question), "ask:&lt;one sentence&gt;" = a map with "text" (the rules' answer with the whole plan) and "proposed" (a change
+ * that waits, "" when none), "ask-pending" (that change in words), "ask-apply" / "ask-undo" (the player's click in SkyGlass - never
+ * the model) = what was done. All on the client thread.</li>
  * </ul>
  * Anything else returns null.
  */
 public final class SkyGlassBridge implements Function<Object, Object> {
+	private static final dev.skyforge.assistant.ToolTalk TALK = new dev.skyforge.assistant.ToolTalk();
+
 	@Override
 	public Object apply(Object in) {
 		if (in instanceof Screen parent) return new DashboardScreen(DashboardPage.HOME).parent(parent);
 		if (!(in instanceof String s)) return null;
+		if (s.startsWith("ask:")) return ask(s.substring(4));
+		var world = dev.skyforge.gui.LiveWorld.INSTANCE;
 		return switch (s) {
+			case "ask" -> {
+				dev.skyforge.forge.ForgeDb.request(); // the item data loads in the background, ready when the first question comes
+				yield Boolean.TRUE;
+			}
+			case "ask-begin" -> {
+				dev.skyforge.forge.ForgeDb.request();
+				TALK.begin(world);
+				yield Boolean.TRUE;
+			}
+			case "ask-pending" -> TALK.pending();
+			case "ask-apply" -> TALK.apply(world);
+			case "ask-undo" -> TALK.undo(world);
 			case "name" -> "SkyForge";
 			case "version" -> FabricLoader.getInstance().getModContainer("skyforge").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
 			case "chats" -> ModPaths.root().resolve("chats").toString();
@@ -36,6 +56,16 @@ public final class SkyGlassBridge implements Function<Object, Object> {
 			}
 			default -> null;
 		};
+	}
+
+	/** One sentence of the model, answered by the rules: {"text", "proposed"}. Never throws. */
+	private static java.util.Map<String, Object> ask(String sentence) {
+		try {
+			var out = TALK.ask(sentence, dev.skyforge.gui.LiveWorld.INSTANCE);
+			return java.util.Map.of("text", out.text(), "proposed", out.proposed());
+		} catch (RuntimeException e) {
+			return java.util.Map.of("text", "SkyForge could not answer this (" + e.getClass().getSimpleName() + "). Answer from the wiki this time.", "proposed", "");
+		}
 	}
 
 	/** At most about 600 characters; empty when nothing is planned yet. Read on the render thread. */

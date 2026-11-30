@@ -90,13 +90,19 @@ public final class ModelAssistant {
 					LlmClient.Progress.NONE, cancel);
 			ModelPlan.Plan plan = ModelPlan.parse(res.content(), c, lang);
 			lastSource = "model";
-			if (plan.calls().isEmpty()) return new Reply(Nlu.Intent.UNKNOWN, lang, List.of(new Reply.Text(plan.ask(), false)), null);
+			if (plan.calls().isEmpty()) {
+				// no command for SkyForge: a free question - SkyGlass's chat answers it (web search, every item), never "I cannot"
+				Reply free = free(t, w, lang, listener, cancel);
+				return free != null ? free : new Reply(Nlu.Intent.UNKNOWN, lang, List.of(new Reply.Text(plan.ask(), false)), null);
+			}
 			List<Reply> rs = new ArrayList<>();
 			for (Nlu.Parse p : plan.calls()) rs.add(local.run(p, w));
 			Reply r = local.combine(rs, lang);
 			if (modelText && client.canWriteText() && r.pending() == null) r = withSentence(r, t, lang, cancel);
 			return r;
 		} catch (ModelPlan.Invalid e) {
+			Reply free = free(t, w, lang, listener, cancel);
+			if (free != null) return free;
 			why = lang.t("the model gave no usable answer", "das Modell gab keine brauchbare Antwort");
 		} catch (LlmClient.LlmException e) {
 			why = switch (e.kind) {
@@ -113,6 +119,22 @@ public final class ModelAssistant {
 		List<Reply.Block> b = new ArrayList<>(r.blocks());
 		b.add(new Reply.Text(lang.t("(Rules answered: %s.)", "(Die Regeln haben geantwortet: %s.)", why), true));
 		return new Reply(r.intent(), r.lang(), List.copyOf(b), r.pending());
+	}
+
+	/**
+	 * A free question to the online chat (30.11.2026, the owner: "er soll viel mehr wissen ... und nicht sagen er kann mir nicht
+	 * helfen"): only with SkyForge's cloud (Claude), else null and the old answer stays.
+	 */
+	private Reply free(String question, World w, Lang lang, Listener listener, LlmClient.Cancel cancel) {
+		if (!(client instanceof dev.skyforge.assistant.llm.CloudClient cc)) return null;
+		try {
+			listener.status(lang.t("Searching the web…", "Suche im Internet…"));
+			dev.skyforge.assistant.llm.CloudClient.FreeAnswer a = cc.freeChat(question, context(w, lang) + " Asked in SkyForge (the forge planner).", cancel);
+			lastSource = "model";
+			return local.freeAnswer(a.text(), dev.skyforge.assistant.llm.CloudClient.hosts(a.sources()), lang);
+		} catch (LlmClient.LlmException e) {
+			return null;
+		}
 	}
 
 	/** Parts of a sentence joined by "and"/"und"/";" that each are a known request; empty when it is one request. */
