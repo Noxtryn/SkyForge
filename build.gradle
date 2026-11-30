@@ -1,0 +1,146 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = project.name
+}
+
+loom {
+	mods {
+		"skyforge" {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Mod Menu nur zum Bauen (Knopf bei SkyForge öffnet das Dashboard): nicht in der Jar, die Mod läuft ohne Mod Menu.
+	// libs/modmenu-20.0.3.jar von maven.terraformersmc.com (MIT), SHA-1 9fc381627b471c18d67156e846228f51ff2ea5b4; Freigabe des Nutzers.
+	compileOnly files("libs/modmenu-20.0.3.jar")
+
+	// Tests der Shard-Daten (Paket dev.skyforge.data, ohne Minecraft)
+	testImplementation "org.junit.jupiter:junit-jupiter:5.12.2"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.12.2"
+}
+
+// Modell-Vergleich (Phase 9): nur auf Anfrage, braucht ein laufendes Ollama. gradlew modelBench -Pmodels=a,b,c
+tasks.register("modelBench", JavaExec) {
+	group = "verification"
+	description = "Compares local language models for the assistant (needs Ollama)"
+	dependsOn "testClasses"
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "dev.skyforge.assistant.ModelBench"
+	args((project.findProperty("models") ?: "qwen3.5:4b").toString().split(","))
+	workingDir = projectDir
+	// -PbenchPrompt=<datei>: Anleitung für Schritt 1 aus einer Datei statt aus dem Quelltext (zum Messen von Kürzungen)
+	systemProperty "bench.prompt", (project.findProperty("benchPrompt") ?: "").toString()
+}
+
+// Echte Ollama-Antworten als Test-Daten aufnehmen (nur von Hand, braucht ein laufendes Ollama)
+tasks.register("recordFixtures", JavaExec) {
+	group = "verification"
+	dependsOn "testClasses"
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "dev.skyforge.assistant.RecordFixtures"
+	args((project.findProperty("model") ?: "qwen3.5:4b").toString())
+	workingDir = projectDir
+}
+
+// Adresse der SkyForge Cloud: nur beim Bauen (gradlew build -PcloudUrl=https://…), nie in einer Datei des Projekts.
+// Leer = kein Cloud-Weg. Landet als assets/skyforge/cloud.properties in der Jar (erzeugt unter build/generated/cloud).
+def cloudUrl = (project.findProperty("cloudUrl") ?: "").toString().trim()
+def generateCloudConfig = tasks.register("generateCloudConfig") {
+	def out = layout.buildDirectory.dir("generated/cloud")
+	def value = cloudUrl
+	inputs.property "cloudUrl", value
+	outputs.dir out
+	doLast {
+		def f = out.get().file("assets/skyforge/cloud.properties").asFile
+		f.parentFile.mkdirs()
+		f.text = "# set at build time: gradlew build -PcloudUrl=https://...  (empty = no cloud)\nurl=" + value + "\n"
+	}
+}
+sourceSets.main.resources.srcDir(generateCloudConfig)
+
+// Prüft einen ausgerollten Dienst von außen: gradlew cloudCheck -PcloudUrl=https://… [-PcloudLimits=true]
+// Status, zehn Testsätze (deutsch/englisch), Trefferquote, Zeit je Antwort, Zählen. Die Kosten stehen vor dem Lauf in der Ausgabe.
+// Den Grenz-Test (fragt bis zur Grenze je Installation: beim Standard 20 noch zehn Fragen, dann eine, die abgelehnt werden muss) gibt es
+// nur mit -PcloudLimits=true.
+tasks.register("cloudCheck", JavaExec) {
+	group = "verification"
+	description = "Checks a deployed SkyForge Cloud from outside (status, ten sentences, limits)"
+	dependsOn "testClasses"
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "dev.skyforge.assistant.CloudCheck"
+	args(cloudUrl, (project.findProperty("cloudLimits") ?: "false").toString(), project.version.toString())
+	workingDir = projectDir
+}
+
+// Messung am echten Dienst, nur für den Besitzer: gradlew cloudBench [-PbenchLimit=N]
+// Die 147 Sätze von modelBench, einzeln, durch denselben Weg wie die Frage eines Spielers; zählt nicht zu den Tagesgrenzen.
+// Braucht Adresse und Admin-Schlüssel aus ~/.skyforge-cloud/admin.json (node tools/admin.mjs setup). Kosten etwa 0,05 $.
+tasks.register("cloudBench", JavaExec) {
+	group = "verification"
+	description = "Measures the deployed SkyForge Cloud with the 147 modelBench sentences (needs the admin key from node tools/admin.mjs setup)"
+	dependsOn "testClasses"
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "dev.skyforge.assistant.CloudBench"
+	args((project.findProperty("benchLimit") ?: "").toString())
+	workingDir = projectDir
+}
+
+// Anleitung und Schema der Mod für den Cloud-Dienst (cloud/src/prompt.json)
+tasks.register("cloudPrompt", JavaExec) {
+	group = "build"
+	description = "Writes the step-1 prompt and JSON schema for the SkyForge Cloud relay"
+	dependsOn "testClasses"
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "dev.skyforge.assistant.CloudPrompt"
+	workingDir = projectDir
+	systemProperty "skyforge.promptOut", (project.findProperty("promptOut") ?: "").toString()
+}
+
+test {
+	useJUnitPlatform()
+	testLogging {
+		events "failed"
+		showStandardStreams = true
+		exceptionFormat "full"
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+	// Datenschutz-Hinweis (deutsch/englisch): die Einwilligungs-Karte zeigt ihn im Spiel
+	from(rootProject.file("PRIVACY.md")) {
+		into "assets/skyforge"
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+	from("LICENSE") {
+		rename { "${it}_$projectName" }
+	}
+}

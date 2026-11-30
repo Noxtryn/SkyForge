@@ -1,0 +1,16 @@
+{
+  "_": "Other words players use for forge items (forge.ItemAlias). Lower case; the item ID on the right. Own list (what players say), not from another mod.",
+  "aliases": {
+    "dr-x655": "TITANIUM_DRILL_4", "drx655": "TITANIUM_DRILL_4", "dr-x555": "TITANIUM_DRILL_3", "dr-x455": "TITANIUM_DRILL_2", "dr-x355": "TITANIUM_DRILL_1",
+    "tdrill": "TITANIUM_DRILL_4", "titanium drill": "TITANIUM_DRILL_4",
+    "divan drill": "DIVAN_DRILL", "divans drill": "DIVAN_DRILL", "divan's": "DIVAN_DRILL",
+    "jasper drill": "GEMSTONE_DRILL_4", "topaz drill": "GEMSTONE_DRILL_3", "jade drill": "GEMSTONE_DRILL_2", "ruby drill": "GEMSTONE_DRILL_1",
+    "sx-r226": "MITHRIL_DRILL_1", "sx-r326": "MITHRIL_DRILL_2",
+    "divan armor": "DIVAN_CHESTPLATE", "divan helmet": "DIVAN_HELMET", "divan chest": "DIVAN_CHESTPLATE", "divan legs": "DIVAN_LEGGINGS", "divan boots": "DIVAN_BOOTS",
+    "plate": "MITHRIL_PLATE", "mplate": "MITHRIL_PLATE", "refined ti": "REFINED_TITANIUM", "refined mith": "REFINED_MITHRIL",
+    "ti": "TITANIUM_ORE", "titanium": "TITANIUM_ORE", "mithril": "MITHRIL_ORE", "mith": "MITHRIL_ORE",
+    "gauntlet": "GEMSTONE_GAUNTLET", "gem gauntlet": "GEMSTONE_GAUNTLET", "amalgamation": "GLACITE_AMALGAMATION",
+    "tesseract": "TITANIUM_TESSERACT", "pendant": "DIVAN_PENDANT", "coating": "DIVAN_POWDER_COATING",
+    "fuel tank": "PERFECTLY_CUT_FUEL_TANK", "engine": "RUBY_POLISHED_DRILL_ENGINE"
+  }
+}

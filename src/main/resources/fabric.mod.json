@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "skyforge",
+	"version": "${version}",
+	"name": "SkyForge",
+	"description": "Forge planner for Hypixel SkyBlock (Ironman friendly): every forge and crafting recipe, goal planner without the Bazaar, forge slots and timers, HUD and an assistant. Shows and calculates only.",
+	"authors": ["SkyForge"],
+	"license": "MIT",
+	"icon": "assets/skyforge/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.skyforge.SkyForge"],
+		"skyglass": ["dev.skyforge.compat.SkyGlassBridge"],
+		"modmenu": ["dev.skyforge.compat.ModMenuEntry"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	},
+	"mixins": [
+		"skyforge.mixins.json"
+	]
+}

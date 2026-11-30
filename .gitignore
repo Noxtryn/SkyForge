@@ -1,0 +1,19 @@
+.gradle/
+build/
+out/
+bin/
+run/
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+desktop.ini
+.claude/settings.local.json
+CLAUDE.local.md
+
+# game logs
+logs/

@@ -1,0 +1,16 @@
+{
+  "_": "Groups of the forge items (forge.Group): the first rule that fits wins. starts / ends / contains / ids on the item ID. Own rules (game facts), not from another mod.",
+  "rules": [
+    {"group": "PET", "contains": [";"]},
+    {"group": "DRILL", "ids": ["DIVAN_DRILL"], "starts": ["MITHRIL_DRILL_", "TITANIUM_DRILL_", "GEMSTONE_DRILL_"], "excludeContains": ["ENGINE"]},
+    {"group": "DRILL_PART", "ends": ["_DRILL_ENGINE", "_FUEL_TANK", "DRILL_ENGINE"], "ids": ["FUEL_TANK", "GEMSTONE_CHAMBER", "DIVAN_POWDER_COATING", "STARFALL_SEASONING", "PERFECTLY_CUT_FUEL_TANK"], "starts": ["GOBLIN_OMELETTE"]},
+    {"group": "ARMOR", "ends": ["_HELMET", "_CHESTPLATE", "_LEGGINGS", "_BOOTS"]},
+    {"group": "EQUIPMENT", "ends": ["_BELT", "_CLOAK", "_NECKLACE", "_GAUNTLET", "_PENDANT", "_HANDWARMERS"], "ids": ["FRIGID_HUSK"]},
+    {"group": "ACCESSORY", "ends": ["_ARTIFACT", "_RELIC", "_RING", "_TALISMAN"], "ids": ["DWARVEN_METAL"]},
+    {"group": "REFINED", "starts": ["REFINED_"]},
+    {"group": "GEMSTONE", "ends": ["_GEM"]},
+    {"group": "PART", "ends": ["_PLATE", "_HANDLE", "_COLLAR"], "ids": ["GLACITE_AMALGAMATION", "AMBER_MATERIAL", "GEMSTONE_MIXTURE", "PURE_MITHRIL", "DIAMONITE", "ROCK_GEMSTONE", "GLEAMING_CRYSTAL", "PETRIFIED_STARFALL", "POWER_CRYSTAL", "HOT_STUFF", "POLISHED_TOPAZ_ROD", "DIVAN_ALLOY"], "starts": ["POWDER_OF_"]},
+    {"group": "TOOL", "ends": ["_CHISEL", "_KEY", "_KEYCHAIN", "_TRAVEL_SCROLL", "_LANTERN"], "ids": ["PORTABLE_CAMPFIRE", "POCKET_ICEBERG", "SECRET_RAILROAD_PASS", "WILL_O_WISP", "TITANIUM_TESSERACT"], "starts": ["BEACON_"]},
+    {"group": "MATERIAL"}
+  ]
+}
