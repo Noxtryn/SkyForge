@@ -250,7 +250,7 @@ public final class Settings {
 		s.sidebarExpanded = getBool(o, "sidebarExpanded", s.sidebarExpanded);
 		s.assistantOpen = getBool(o, "assistantOpen", s.assistantOpen);
 		s.readToasts = getBool(o, "readToasts", s.readToasts);
-		s.assistantMode = oneOf(getString(o, "assistantMode", s.assistantMode), s.assistantMode, ASSIST_AUTO, ASSIST_RULES, ASSIST_MODEL);
+		s.assistantMode = ASSIST_AUTO; // since 30.11.2026 no choice any more: Claude when allowed, else the rules
 		s.modelText = getBool(o, "modelText", s.modelText);
 		s.assistantLang = oneOf(getString(o, "assistantLang", s.assistantLang), s.assistantLang, "auto", "de", "en");
 		s.modelUrl = getString(o, "modelUrl", s.modelUrl);
@@ -262,7 +262,7 @@ public final class Settings {
 		s.modelThink = getBool(o, "modelThink", s.modelThink);
 		s.modelTimeout = Math.max(5, Math.min(120, getInt(o, "modelTimeout", s.modelTimeout)));
 		s.modelRemoteOk = getString(o, "modelRemoteOk", s.modelRemoteOk);
-		s.modelSource = oneOf(getString(o, "modelSource", s.modelSource), s.modelSource, SOURCE_LOCAL, SOURCE_KEY, SOURCE_CLOUD);
+		s.modelSource = SOURCE_CLOUD; // since 30.11.2026 everyone uses Claude (older configs said local/key)
 		s.keyPreset = getString(o, "keyPreset", s.keyPreset);
 		s.keyUrl = getString(o, "keyUrl", s.keyUrl);
 		s.keyModel = getString(o, "keyModel", s.keyModel);

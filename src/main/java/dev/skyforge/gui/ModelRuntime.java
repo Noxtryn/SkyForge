@@ -78,25 +78,15 @@ public final class ModelRuntime {
 		return addressAllowed(s.modelUrl) && h != null && h.state() == LlmClient.State.READY && healthFor.equals(s.modelUrl + "|" + s.modelName);
 	}
 
-	/** The way for the next answer, or null (the rules answer). */
+	/** The way for the next answer, or null (the rules answer). Since 30.11.2026 only Claude online (owner: everyone uses Claude). */
 	public static Route route() {
-		Settings s = Settings.get();
-		if (Settings.ASSIST_RULES.equals(s.assistantMode)) return null;
-		if (Settings.ASSIST_MODEL.equals(s.assistantMode)) {
-			if (Settings.SOURCE_KEY.equals(s.modelSource)) return Route.KEY;
-			if (Settings.SOURCE_CLOUD.equals(s.modelSource)) return CloudRuntime.available() ? Route.CLOUD : null;
-			return addressAllowed(s.modelUrl) ? Route.LOCAL : null;
-		}
-		if (localReady()) return Route.LOCAL;
-		if (keyReady()) return Route.KEY;
-		if (CloudRuntime.usable()) return Route.CLOUD;
-		return null;
+		if (Settings.ASSIST_RULES.equals(Settings.get().assistantMode)) return null;
+		return CloudRuntime.usable() ? Route.CLOUD : null;
 	}
 
-	/** The small badge in the column: "offline", "local model", "own key". */
+	/** The small badge in the column. */
 	public static String badge() {
-		Route r = route();
-		return r == null ? "offline" : r == Route.LOCAL ? "local model" : r == Route.KEY ? "own key" : "online";
+		return route() == null ? "offline" : "online";
 	}
 
 	public static boolean addressAllowed(String url) {
@@ -142,7 +132,7 @@ public final class ModelRuntime {
 	 */
 	public static boolean shouldAskForCloud() {
 		Settings s = Settings.get();
-		return CloudRuntime.available() && CloudRuntime.ASK.equals(s.onlineModel) && Settings.ASSIST_AUTO.equals(s.assistantMode) && !localReady() && !keyReady();
+		return CloudRuntime.available() && CloudRuntime.ASK.equals(s.onlineModel) && Settings.ASSIST_AUTO.equals(s.assistantMode);
 	}
 
 	/** Answers off the game thread (the model takes seconds). */
@@ -185,18 +175,17 @@ public final class ModelRuntime {
 	/** Opening the dashboard: in mode Auto/Model check the local model in the background (at most once a minute). */
 	public static void checkSoon() {
 		CloudRuntime.fetchOnce(); // the online model's state, once a session (only with consent; otherwise no connection)
-		Settings s = Settings.get();
-		if (Settings.ASSIST_RULES.equals(s.assistantMode) || !addressAllowed(s.modelUrl)) return;
-		if (checking || System.currentTimeMillis() - checkedAt < 60_000) return;
-		check();
 	}
 
 	/** The "Test" button: check and ask a tiny question; the result as one sentence. Nothing goes out without consent. */
 	public static void test(Consumer<String> done) {
 		if (checking) return;
 		checking = true;
-		Route route = route() != null ? route() : Settings.SOURCE_KEY.equals(Settings.get().modelSource) ? Route.KEY
-				: Settings.SOURCE_CLOUD.equals(Settings.get().modelSource) && CloudRuntime.available() ? Route.CLOUD : Route.LOCAL;
+		if (!CloudRuntime.available()) {
+			done.accept("This build has no online service");
+			return;
+		}
+		Route route = Route.CLOUD;
 		LlmClient c = build(route);
 		EXEC.submit(() -> {
 			String out;

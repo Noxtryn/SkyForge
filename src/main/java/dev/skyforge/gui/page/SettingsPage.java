@@ -100,12 +100,12 @@ public final class SettingsPage extends Page {
 			s.theme = Theme.ALL[i].id();
 			Settings.changed();
 		})));
-		String[] amodes = {Settings.ASSIST_AUTO, Settings.ASSIST_RULES, Settings.ASSIST_MODEL};
-		row(c, new SettingRow("Assistant", "Auto: a model on this PC when one is ready (Expert mode › Assistant to set it up)",
-				new Segmented(new String[] {"Auto", "Rules only", "Model"}, indexOf(amodes, s.assistantMode), i -> {
-					s.assistantMode = amodes[i];
-					Settings.changed();
-				})));
+		boolean cloud = dev.skyforge.gui.CloudRuntime.available();
+		row(c, new SettingRow("Claude", "Answers what the rules do not understand (online)", new Toggle(cloud && dev.skyforge.gui.CloudRuntime.ON.equals(s.onlineModel), v -> {
+			s.onlineModel = v ? dev.skyforge.gui.CloudRuntime.ON : dev.skyforge.gui.CloudRuntime.OFF;
+			Settings.changed();
+			if (v) dev.skyforge.gui.CloudRuntime.refresh();
+		})));
 		String[] sizes = {Settings.SIZE_SMALL, Settings.SIZE_NORMAL, Settings.SIZE_LARGE};
 		row(c, new SettingRow("Size", null, new Segmented(new String[] {"Small", "Normal", "Large"}, indexOf(sizes, s.size), i -> {
 			s.size = sizes[i];
@@ -227,37 +227,22 @@ public final class SettingsPage extends Page {
 	private int seenModel = -1;
 
 	/**
-	 * The assistant: how it answers (rules, a model on this PC, or a provider with your own key), the model's address and name, the
-	 * own key (stored only in api-key.txt) and the consent for exactly that provider, the "Test" button. Network only on "Test" or a
-	 * question.
+	 * The assistant: everyone uses Claude online through the author's service (owner, 30.11.2026: no local model, no own key). Here only
+	 * whether it may be asked at all (consent), whether it writes the first sentence, and a test. Without the service or consent the
+	 * rules answer.
 	 */
 	private void assistant() {
 		Settings s = Settings.get();
 		seenModel = dev.skyforge.gui.ModelRuntime.revision();
-		Card how = card("How it answers");
-		String[] modes = {Settings.ASSIST_AUTO, Settings.ASSIST_RULES, Settings.ASSIST_MODEL};
-		row(how, new SettingRow("Mode", "Auto: a model when one is ready, else the rules. The rules always answer what they know - fast and exact",
-				new Segmented(new String[] {"Auto", "Rules only", "Model"}, indexOf(modes, s.assistantMode), i -> {
-					s.assistantMode = modes[i];
-					Settings.changed();
-				})));
+		Card how = card("Claude");
 		boolean cloud = dev.skyforge.gui.CloudRuntime.available();
-		String[] sources = cloud ? new String[] {Settings.SOURCE_CLOUD, Settings.SOURCE_LOCAL, Settings.SOURCE_KEY} : new String[] {Settings.SOURCE_LOCAL, Settings.SOURCE_KEY};
-		String[] labels = cloud ? new String[] {"Online (Claude)", "This PC", "Own key"} : new String[] {"This PC", "Own key"};
-		row(how, new SettingRow("Model", cloud ? "Online: Claude through the author's service, nothing to set up" : "On this PC (Ollama) or a provider with your own key",
-				new Segmented(labels, Math.max(0, java.util.Arrays.asList(sources).indexOf(s.modelSource)), i -> {
-					s.modelSource = sources[i];
+		row(how, new SettingRow("Online model", cloud ? dev.skyforge.gui.CloudRuntime.stateLine() : "This build has no online service: the rules answer",
+				new Toggle(cloud && dev.skyforge.gui.CloudRuntime.ON.equals(s.onlineModel), v -> {
+					s.onlineModel = v ? dev.skyforge.gui.CloudRuntime.ON : dev.skyforge.gui.CloudRuntime.OFF;
 					Settings.changed();
+					if (v) dev.skyforge.gui.CloudRuntime.refresh();
 				})));
-		if (cloud) {
-			row(how, new SettingRow("Online model", dev.skyforge.gui.CloudRuntime.stateLine(),
-					new Toggle(dev.skyforge.gui.CloudRuntime.ON.equals(s.onlineModel), v -> {
-						s.onlineModel = v ? dev.skyforge.gui.CloudRuntime.ON : dev.skyforge.gui.CloudRuntime.OFF;
-						Settings.changed();
-						if (v) dev.skyforge.gui.CloudRuntime.refresh();
-					})));
-		}
-		row(how, new SettingRow("Model writes the first sentence", "Only from the facts the mod worked out; a little slower", new Toggle(s.modelText, v -> {
+		row(how, new SettingRow("Claude writes the first sentence", "Only from the facts the mod worked out; a little slower", new Toggle(s.modelText, v -> {
 			s.modelText = v;
 			Settings.changed();
 		})));
@@ -267,80 +252,10 @@ public final class SettingsPage extends Page {
 			dev.skyforge.gui.ModelRuntime.test(r -> testResult = r);
 		});
 		row(how, new SettingRow("Status", testResult.isEmpty() ? "Now: " + dev.skyforge.gui.ModelRuntime.badge() : testResult, new Fixed(test, 60)));
-
-		if (Settings.SOURCE_CLOUD.equals(s.modelSource) && cloud) {
-			Card on = card("Online model");
-			row(on, new Label(dev.skyforge.gui.CloudRuntime.CONSENT_EN, Typo.Role.MUTED).wrap());
-		} else if (Settings.SOURCE_KEY.equals(s.modelSource)) {
-			Card key = card("Own key");
-			TextField url = new TextField("https://…/v1").maxLength(200);
-			url.value(s.keyUrl);
-			url.onSubmit(v -> {
-				s.keyUrl = v.strip();
-				Settings.changed();
-			});
-			row(key, new SettingRow("Provider address", "With the version path, e.g. https://api.groq.com/openai/v1. Enter to save", new Fixed(url, 170)));
-			TextField model = new TextField("model name").maxLength(80);
-			model.value(s.keyModel);
-			model.onSubmit(v -> {
-				s.keyModel = v.strip();
-				Settings.changed();
-			});
-			row(key, new SettingRow("Model", "As the provider names it. Enter to save", new Fixed(model, 140)));
-			TextField k = new TextField(dev.skyforge.config.KeyStore.has() ? dev.skyforge.config.KeyStore.masked() : "paste your key").maxLength(200);
-			k.onSubmit(v -> {
-				dev.skyforge.config.KeyStore.set(v.strip());
-				ctx.overlays.toast("Key saved (only in api-key.txt)", Icon.CHECK, Palette.Status.SUCCESS);
-				Settings.changed();
-			});
-			row(key, new SettingRow("API key", "Stored only in config/skyforge/api-key.txt, never in the settings or logs. Enter to save", new Fixed(k, 140)));
-			String host = dev.skyforge.gui.ModelRuntime.host(s.keyUrl);
-			row(key, new SettingRow("Allow sending to " + host, "Your question, your goal names and the number of forge slots - never your name, inventory or server",
-					new Toggle(dev.skyforge.gui.ModelRuntime.keyConsented(), v -> {
-						s.consentKey = v ? s.keyUrl.trim() : "";
-						Settings.changed();
-					})));
-		} else {
-			Card local = card("Model on this PC");
-			TextField url = new TextField(Settings.DEFAULT_MODEL_URL).maxLength(200);
-			url.value(s.modelUrl);
-			url.onSubmit(v -> {
-				String u = v.strip();
-				if (!dev.skyforge.assistant.llm.HttpLlmClient.isLocal(u)) {
-					ctx.overlays.open(new dev.skyforge.ui.overlay.DialogOverlay("Use an address outside this PC?",
-							"Questions would go to " + dev.skyforge.gui.ModelRuntime.host(u) + ". Only do this for your own server.", "Allow", false, () -> {
-								s.modelUrl = u;
-								s.modelRemoteOk = u;
-								Settings.changed();
-								dev.skyforge.gui.ModelRuntime.check();
-							}));
-					return;
-				}
-				s.modelUrl = u;
-				Settings.changed();
-				dev.skyforge.gui.ModelRuntime.check();
-			});
-			row(local, new SettingRow("Address", "Ollama's address; Enter to save", new Fixed(url, 170)));
-			TextField name = new TextField(Settings.DEFAULT_MODEL).maxLength(80);
-			name.value(s.modelName);
-			name.onSubmit(v -> {
-				s.modelName = v.strip();
-				Settings.changed();
-				dev.skyforge.gui.ModelRuntime.check();
-			});
-			row(local, new SettingRow("Model", "e.g. qwen3.5:4b (install it with: ollama pull qwen3.5:4b)", new Fixed(name, 140)));
-			var h = dev.skyforge.gui.ModelRuntime.health();
-			String st = dev.skyforge.gui.ModelRuntime.checking() ? "Checking…" : h == null ? "Not checked yet" : switch (h.state()) {
-				case READY -> "Ready";
-				case MODEL_MISSING -> "Ollama runs, but the model is not installed";
-				case NOT_FOUND -> "Ollama is not running on this PC";
-				default -> "Error: " + h.message();
-			};
-			row(local, new SettingRow("Ollama", st, new Label("", Typo.Role.MUTED)));
-		}
-		Card note = card("What the model gets");
-		row(note, new Label("Only what the rules do not understand goes to a model: your sentence, your goal names and the number of forge slots. "
-				+ "The model only picks tools; every number comes from SkyForge, and every change still needs Apply.", Typo.Role.MUTED).wrap());
+		Card note = card("What Claude gets");
+		row(note, new Label(dev.skyforge.gui.CloudRuntime.CONSENT_EN, Typo.Role.MUTED).wrap());
+		row(note, new Label("Only what the rules do not understand goes to Claude. It only picks tools; every number comes from SkyForge, "
+				+ "and every change still needs Apply.", Typo.Role.MUTED).wrap());
 	}
 
 	private void about() {

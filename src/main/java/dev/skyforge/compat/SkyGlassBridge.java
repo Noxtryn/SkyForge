@@ -14,6 +14,7 @@ import net.minecraft.client.gui.screens.Screen;
  * <li>a {@link Screen} (the screen to go back to): returns the dashboard (Home) that returns there when closed</li>
  * <li>"name" / "version": the mod's name and version</li>
  * <li>"chats": the folder of the saved chats (format "skyglass-chat", {@code chat.ChatLog})</li>
+ * <li>"context": a few lines for SkyGlass AI (AI 5): the goals, the next tasks, the forge slots - never names or the inventory</li>
  * </ul>
  * Anything else returns null.
  */
@@ -26,7 +27,29 @@ public final class SkyGlassBridge implements Function<Object, Object> {
 			case "name" -> "SkyForge";
 			case "version" -> FabricLoader.getInstance().getModContainer("skyforge").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
 			case "chats" -> ModPaths.root().resolve("chats").toString();
+			case "context" -> context();
 			default -> null;
 		};
+	}
+
+	/** At most about 600 characters; empty when nothing is planned yet. Read on the render thread. */
+	static String context() {
+		try {
+			var w = dev.skyforge.gui.LiveWorld.INSTANCE;
+			if (w.catalog() == null) return "";
+			java.util.List<String> goals = new java.util.ArrayList<>();
+			for (var g : w.profile().activeGoals()) goals.add(g.label(w.catalog()));
+			java.util.List<String> next = new java.util.ArrayList<>();
+			for (var t : dev.skyforge.gui.TasksCache.tasks()) {
+				if (next.size() >= 3) break;
+				next.add(t.title());
+			}
+			if (goals.isEmpty() && next.isEmpty()) return "";
+			String s = "SkyForge (forge planner): goals " + (goals.isEmpty() ? "none" : String.join(", ", goals)) + "; next steps: "
+					+ (next.isEmpty() ? "none" : String.join("; ", next)) + "; forge slots: " + w.slotCount() + ".";
+			return s.length() > 600 ? s.substring(0, 599) + "…" : s;
+		} catch (RuntimeException e) {
+			return "";
+		}
 	}
 }
