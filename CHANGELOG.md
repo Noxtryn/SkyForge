@@ -1,6 +1,48 @@
 # Changelog
 
-## Next
+## 0.16.7 (2026-11-30) – settings: search, changed, reset
+
+- Search settings: one search field at the top of the settings finds every setting of every tab by its name, its note, its page
+  or its group ("hud", "title", "claude" …). The results are the real controls - they act at once, so you see the effect right away.
+- "Changed": shows only what differs from the start. Each changed setting has a ↺ button back to the start, and "Reset all"
+  (with a question first) puts every one of them back. Your plans and data are never touched.
+- For SkyGlass: every setting it shows now also tells its start value, so SkyGlass can offer the same reset.
+
+## 0.16.6 (2026-11-30) – real app icons
+
+- Every page has a real app icon now, drawn in SkyGlass's style (a rounded square with a colour gradient, a white symbol with a
+  soft shadow and a fine gloss) - in the sidebar and on the home tiles. They are drawn in 1024 x 1024 (docs/brand/app-icons/) and
+  come in two sharp sizes, so they stay crisp at every GUI scale.
+- The logo comes in a third, larger size for high GUI scales, and the mod icon in the mod list is 512 x 512 now.
+
+## 0.16.5 (2026-11-30) – a modern chat
+
+- Your chats: the clock at the top of SkyForge AI lists your saved chats (title or first question, how long ago); one click opens
+  one, and new messages go on in it.
+- Wide chat: the corners button lets the chat take the whole room of the page, in a readable middle column; once more and the
+  page is back.
+- Every answer shows its time underneath, and a small copy button next to it copies the whole answer.
+- Three suggestions ("What now?", "Plan my day", "What is missing?") stay above the input once the chat has started, and a
+  send button sits next to it.
+
+## 0.16.4 (2026-11-30) – a real dashboard
+
+- Home is a dashboard now: a row of tiles - Plan (how far, how long), Forge (ready, running, next in …), Tasks (how many, the first) and Materials (what was read, when). Every tile opens its page; below them the cards as before.
+- The sidebar is grouped like SkyGlass's settings (Overview · Forge · Collection · More): every page has its own app icon, a coloured square with a white
+  symbol; with labels shown, the group names stand above, narrow there is a thin line between the groups.
+- The plan button at the top shows your own skin's face in a round frame (like SkyGlass).
+- Settings changed in SkyGlass are saved once you stop moving a slider (not on every step).
+
+## 0.16.3 (2026-11-30) – one look with SkyGlass
+
+- With SkyGlass installed, SkyForge takes its look from SkyGlass: accent colour, glass density and tint, and the effects level
+  (Off / Minimal / Full). Change them in SkyGlass and SkyForge follows within a quarter of a second - dashboard and HUD card. The own
+  look settings are hidden then (the page says where they are now).
+- SkyForge's settings can be shown and changed inside SkyGlass (AI Tools › SkyForge), in SkyGlass's style; changes are saved at once.
+  (The SkyGlass side comes with the next SkyGlass build.)
+- Without SkyGlass nothing changes.
+
+## 0.16.2 (2026-11-30) – only Claude
 
 - Everyone uses Claude now: the choice between a model on your PC, your own key and online is gone. One switch "Claude" (on = you
   allow the online questions); off or without the service, the rules answer as before. Old settings are moved to Claude by themselves.

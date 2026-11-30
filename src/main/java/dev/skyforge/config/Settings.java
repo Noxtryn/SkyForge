@@ -67,6 +67,8 @@ public final class Settings {
 	public boolean sidebarExpanded = false;
 	/** Assistent-Spalte offen (wenn Platz ist). */
 	public boolean assistantOpen = true;
+	/** The chat as wide as the dashboard (redesign R4); the page is hidden meanwhile. */
+	public boolean assistantWide = false;
 	/** Hinter dem Dashboard: abdunkeln oder Unschärfe. */
 	public String backdrop = BACKDROP_BLUR;
 	/** Kleiner Hinweis im Spiel, wenn ein Menü gelesen wurde. */
@@ -249,6 +251,7 @@ public final class Settings {
 		s.effects = oneOf(getString(o, "effects", s.effects), s.effects, FX_OFF, FX_MINIMAL, FX_FULL);
 		s.sidebarExpanded = getBool(o, "sidebarExpanded", s.sidebarExpanded);
 		s.assistantOpen = getBool(o, "assistantOpen", s.assistantOpen);
+		s.assistantWide = getBool(o, "assistantWide", s.assistantWide);
 		s.readToasts = getBool(o, "readToasts", s.readToasts);
 		s.assistantMode = ASSIST_AUTO; // since 30.11.2026 no choice any more: Claude when allowed, else the rules
 		s.modelText = getBool(o, "modelText", s.modelText);

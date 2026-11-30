@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.Screen;
  * <li>"name" / "version": the mod's name and version</li>
  * <li>"chats": the folder of the saved chats (format "skyglass-chat", {@code chat.ChatLog})</li>
  * <li>"context": a few lines for SkyGlass AI (AI 5): the goals, the next tasks, the forge slots - never names or the inventory</li>
+ * <li>"settings": SkyForge's settings for SkyGlass's settings app ({@link SettingsExport}); "settings-saved": save after a change</li>
  * </ul>
  * Anything else returns null.
  */
@@ -28,6 +29,11 @@ public final class SkyGlassBridge implements Function<Object, Object> {
 			case "version" -> FabricLoader.getInstance().getModContainer("skyforge").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
 			case "chats" -> ModPaths.root().resolve("chats").toString();
 			case "context" -> context();
+			case "settings" -> SettingsExport.list();
+			case "settings-saved" -> {
+				SettingsExport.saved();
+				yield Boolean.TRUE;
+			}
 			default -> null;
 		};
 	}

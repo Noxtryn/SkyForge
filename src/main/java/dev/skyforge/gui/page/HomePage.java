@@ -28,13 +28,15 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Home: the active plan at a glance (how far, how long), the next three steps, the forge slots, and what was read from the game.
- * Without a goal: "Pick a goal" with three templates. Built anew only when the plan changes.
+ * Home, a real dashboard (redesign R3): a row of tiles - plan, forge, tasks, materials - each a button to its page, below the next
+ * steps, the forge slots and what was read from the game. Without a goal: "Pick a goal" with three templates. Built anew only when
+ * the data changes.
  */
 public final class HomePage extends Page {
 	private final Nav nav;
 	private final List<Card> cards = new ArrayList<>();
 	private final List<Button> starters = new ArrayList<>();
+	private final List<Tile> tiles = new ArrayList<>();
 	private EmptyState empty;
 	private int seenVersion = -1, seenRevision = -1, seenForge = -1;
 	private long builtAt;
@@ -56,6 +58,7 @@ public final class HomePage extends Page {
 		children.clear();
 		cards.clear();
 		starters.clear();
+		tiles.clear();
 		empty = null;
 		seenVersion = ForgePlanCache.version();
 		seenRevision = ForgePlanStore.revision();
@@ -93,20 +96,39 @@ public final class HomePage extends Page {
 			return;
 		}
 
-		// the plan
-		Card plan = card(p.name);
-		List<String> names = new ArrayList<>();
-		for (ForgeGoal g : p.activeGoals()) names.add(g.label(c));
-		plan.add(new Label(String.join(", ", names), Typo.Role.BODY).wrap());
-		ProgressBar bar = plan.add(new ProgressBar(r.totalProgress));
-		bar.tooltip = Math.round(r.totalProgress * 100) + " % of the materials";
-		String time = r.complete ? "Everything is made." : r.estimateSeconds >= 0
-				? Math.round(r.totalProgress * 100) + " % · about " + ForgeFmt.duration(r.estimateSeconds) + " of forging left once the materials are there"
-				: Math.round(r.totalProgress * 100) + " % · too big to time exactly";
-		plan.add(new Label(time, Typo.Role.MUTED).wrap());
-		Button open = new Button("Open the plan", Button.Style.TINTED).icon(Icon.TARGET);
-		open.onClick(() -> nav.open(DashboardPage.PLANNER, null));
-		plan.add(open);
+		// the tiles: everything important at a glance
+		Tile plan = tile(DashboardPage.PLANNER, "Plan").value(Math.round(r.totalProgress * 100) + " %").progress(r.totalProgress)
+				.caption(r.complete ? "Everything is made" : r.estimateSeconds >= 0 ? "about " + ForgeFmt.duration(r.estimateSeconds) + " of forging left" : p.name);
+		if (r.complete) plan.valueColor(Palette.theme().success());
+		dev.skyforge.slots.ForgeSlots fs0 = dev.skyforge.config.ForgeSlotsStore.get();
+		long now0 = System.currentTimeMillis();
+		int ready = 0, running = 0;
+		long nextIn = -1;
+		for (dev.skyforge.slots.ForgeSlots.Slot sl : fs0.slots()) {
+			if (sl.ready(now0)) ready++;
+			else if (!sl.empty()) {
+				running++;
+				long left = sl.secondsLeft(now0);
+				if (left > 0 && (nextIn < 0 || left < nextIn)) nextIn = left;
+			}
+		}
+		Tile forgeTile = tile(DashboardPage.FORGE, "Forge");
+		if (fs0.slots().isEmpty()) forgeTile.value("?").caption("Open the forge once");
+		else if (ready > 0) forgeTile.value(ready + " ready").valueColor(Palette.theme().success()).caption(running > 0 ? running + " still running" : "Collect them");
+		else if (running > 0) forgeTile.value(running + " running").caption(nextIn > 0 ? "next in " + ForgeFmt.duration(nextIn) : "");
+		else forgeTile.value("Free").valueColor(Palette.theme().warning()).caption(p.slots + " slot" + (p.slots == 1 ? "" : "s") + " empty");
+		int todo = 0;
+		String first = "";
+		for (dev.skyforge.tasks.TaskEngine.Task t : dev.skyforge.gui.TasksCache.tasks()) {
+			if (t.kind() == dev.skyforge.tasks.TaskEngine.Kind.WAIT) continue;
+			if (todo++ == 0) first = t.title();
+		}
+		tile(DashboardPage.TASKS, "Tasks").value(todo == 0 ? "None" : String.valueOf(todo)).caption(todo == 0 ? "The forge is working" : first);
+		List<dev.skyforge.stock.StockBook.Source> src0 = dev.skyforge.config.ForgeStockStore.book().sources();
+		long last = 0;
+		for (dev.skyforge.stock.StockBook.Source so : src0) last = Math.max(last, so.readAt);
+		tile(DashboardPage.MATERIALS, "Materials").value(src0.isEmpty() ? "-" : src0.size() + " read")
+				.caption(src0.isEmpty() ? "Open your sacks once" : "last " + MaterialsPage.ago(last));
 
 		// the next steps
 		Card next = card("Next");
@@ -176,6 +198,13 @@ public final class HomePage extends Page {
 		requestLayout();
 	}
 
+	private Tile tile(DashboardPage page, String title) {
+		Tile t = add(new Tile(page, title));
+		t.onClick(() -> nav.open(page, null));
+		tiles.add(t);
+		return t;
+	}
+
 	private Card card(String title) {
 		Card c = add(new Card(title));
 		cards.add(c);
@@ -200,9 +229,19 @@ public final class HomePage extends Page {
 			contentHeight = y - b.y();
 			return;
 		}
+		int top = b.y();
+		if (!tiles.isEmpty()) {
+			int per = b.w() >= 520 ? 4 : 2;
+			int tw = (b.w() - (per - 1) * Ui.GAP) / per;
+			for (int i = 0; i < tiles.size(); i++) {
+				int row = i / per, col = i % per;
+				tiles.get(i).bounds(new Rect(b.x() + col * (tw + Ui.GAP), b.y() + row * (Tile.H + Ui.GAP), tw, Tile.H));
+			}
+			top = b.y() + ((tiles.size() + per - 1) / per) * (Tile.H + Ui.GAP);
+		}
 		boolean two = b.w() >= 520;
 		int colW = two ? (b.w() - Ui.GAP) / 2 : b.w();
-		int[] colY = {b.y(), b.y()};
+		int[] colY = {top, top};
 		for (int i = 0; i < cards.size(); i++) {
 			Card card = cards.get(i);
 			int col = two ? i % 2 : 0;

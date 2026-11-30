@@ -41,12 +41,20 @@ import java.util.Locale;
  * and buttons (Apply / Cancel for a change, "Add as my tasks"); "Thinking…" while a model answers in its own thread; once, the question
  * whether the online model may help. Every chat is saved ({@link ChatHistory}, config/skyforge/chats/); the last one comes back after
  * a restart if it is from the last 24 hours. Scroll with the wheel; the newest is at the bottom.
+ * <p>
+ * Redesign R4 (30.11.2026): the chat list (clock: your saved chats, one click opens one), the wide view (the chat takes the page's
+ * room), the time under every message, a copy button on the answers, three suggestions above the input and a send button.
  */
 final class ForgeAssistantPanel extends Panel {
 	private static final int HEAD = 22, GAP = 6, PAD = 6;
 	private final Nav nav;
 	private final TextField input = new TextField("Ask SkyForge…").maxLength(160);
 	private final IconButton newChat = new IconButton(Icon.NEW_CHAT, "New chat");
+	private final IconButton chats = new IconButton(Icon.CLOCK, "Your chats");
+	private final IconButton wide = new IconButton(Icon.EXPAND, "Wide chat");
+	private final IconButton send = new IconButton(Icon.SEND, "Send");
+	private final List<Button> suggestions = new ArrayList<>();
+	private static final java.time.format.DateTimeFormatter TIME = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
 	private static final LocalAssistant ASSISTANT = new LocalAssistant();
 
 	/** One message: the player's sentence, or an answer (or the greeting / the consent question with {@code note}). */
@@ -55,9 +63,12 @@ final class ForgeAssistantPanel extends Panel {
 		Reply reply;
 		boolean thinking;
 		String note;
+		/** When the question was asked and when the answer came (ms), 0 = unknown. */
+		long at, answeredAt;
 
 		Entry(String user) {
 			this.user = user;
+			this.at = System.currentTimeMillis();
 		}
 	}
 
@@ -90,6 +101,47 @@ final class ForgeAssistantPanel extends Panel {
 			scroll = 0;
 			dirty = true;
 		});
+		chats.onClick(this::openChatList);
+		wide.onClick(() -> {
+			Settings.get().assistantWide = !Settings.get().assistantWide;
+			Settings.changed();
+		});
+		send.onClick(() -> ask(input.value()));
+	}
+
+	/** The saved chats as a menu: title (or the first question) and when; one click opens it. */
+	private void openChatList() {
+		List<dev.skyforge.ui.overlay.MenuOverlay.Item> items = new ArrayList<>();
+		long now = System.currentTimeMillis();
+		for (dev.skyforge.chat.ChatLog c : ChatHistory.recent(12)) {
+			if (c.isEmpty()) continue;
+			String title = c.title().isBlank() ? c.messages().get(0).text() : c.title();
+			String label = Typo.fit(title, 150, Typo.Role.BODY) + "  ·  " + ago(now - c.updated());
+			items.add(dev.skyforge.ui.overlay.MenuOverlay.Item.of(label, Icon.CHAT, false, () -> {
+				if (pendingEntry != null) return;
+				ChatHistory.open(c);
+				HISTORY.clear();
+				load(c);
+				scroll = 0;
+				dirty = true;
+			}));
+		}
+		if (items.isEmpty()) items.add(dev.skyforge.ui.overlay.MenuOverlay.Item.of("No saved chats yet", null, false, () -> {}));
+		ctxOverlays().open(new dev.skyforge.ui.overlay.MenuOverlay(chats.bounds(), items, () -> {}));
+	}
+
+	private static String ago(long ms) {
+		long m = ms / 60_000;
+		if (m < 1) return "now";
+		if (m < 60) return m + " min";
+		if (m < 48 * 60) return m / 60 + " h";
+		return m / (24 * 60) + " d";
+	}
+
+	private dev.skyforge.ui.overlay.Overlays overlays;
+
+	private dev.skyforge.ui.overlay.Overlays ctxOverlays() {
+		return overlays;
 	}
 
 	/** The last chat (saved text, item pictures) after a restart, if it is from the last 24 hours. */
@@ -97,14 +149,22 @@ final class ForgeAssistantPanel extends Panel {
 		if (!HISTORY.isEmpty()) return;
 		dev.skyforge.chat.ChatLog last = ChatHistory.restore();
 		if (last == null) return;
+		load(last);
+	}
+
+	/** A saved chat into the talk (text and item pictures; buttons are not saved). */
+	private static void load(dev.skyforge.chat.ChatLog chat) {
 		Lang l = "de".equals(Settings.get().assistantLang) ? Lang.DE : ASSISTANT.lang();
-		for (dev.skyforge.chat.ChatLog.Message m : last.messages()) {
+		for (dev.skyforge.chat.ChatLog.Message m : chat.messages()) {
 			if (m.user()) {
-				HISTORY.add(new Entry(m.text()));
+				Entry u = new Entry(m.text());
+				u.at = m.at();
+				HISTORY.add(u);
 				continue;
 			}
 			Entry e = !HISTORY.isEmpty() && HISTORY.getLast().reply == null ? HISTORY.getLast() : new Entry(null);
 			if (e.user == null) HISTORY.add(e);
+			e.answeredAt = m.at();
 			List<Reply.Block> blocks = new ArrayList<>();
 			if (!m.text().isBlank()) blocks.add(new Reply.Text(m.text(), false));
 			if (!m.items().isEmpty()) blocks.add(new Reply.Items(m.items()));
@@ -132,6 +192,7 @@ final class ForgeAssistantPanel extends Panel {
 		boolean local = model == null || quick == Nlu.Intent.APPLY || quick == Nlu.Intent.CANCEL || quick == Nlu.Intent.UNDO;
 		if (local) {
 			e.reply = ASSISTANT.respond(q, LiveWorld.INSTANCE);
+			e.answeredAt = System.currentTimeMillis();
 			source = "rules";
 			ChatHistory.answer(e.reply, source);
 			return;
@@ -163,15 +224,32 @@ final class ForgeAssistantPanel extends Panel {
 		children.clear();
 		bubbles.clear();
 		add(newChat);
+		add(chats);
+		add(wide);
+		wide.active = Settings.get().assistantWide;
+		wide.tooltip = Settings.get().assistantWide ? "Narrow chat" : "Wide chat";
 		Lang l = lang();
 		greeting = add(new Bubble(greetingBlocks(l), false, true));
 		if (ModelRuntime.shouldAskForCloud() && !consentShown) bubbles.add(add(consentBubble(l)));
 		for (Entry e : HISTORY) {
-			if (e.user != null) bubbles.add(add(new Bubble(List.of(new Reply.Text(e.user, false)), true, false)));
+			if (e.user != null) bubbles.add(add(new Bubble(List.of(new Reply.Text(e.user, false)), true, false).at(e.at)));
 			if (e.thinking) bubbles.add(add(new Bubble(List.of(new Reply.Text(l.t("Thinking…", "Denke nach…"), true)), false, false)));
-			else if (e.reply != null) bubbles.add(add(new Bubble(e.reply.blocks(), false, false)));
+			else if (e.reply != null) bubbles.add(add(new Bubble(e.reply.blocks(), false, false).at(e.answeredAt).copyable()));
+		}
+		suggestions.clear();
+		if (pendingEntry == null && !HISTORY.isEmpty()) {
+			// three short questions above the input (the greeting has its own while the chat is empty)
+			String[][] q = {{l.t("What now?", "Was jetzt?"), l.t("what should I forge now", "was soll ich jetzt forgen")},
+					{l.t("Plan my day", "Plane meinen Tag"), l.t("plan my day", "plane meinen Tag")},
+					{l.t("What is missing?", "Was fehlt?"), l.t("what is missing", "was fehlt")}};
+			for (String[] one : q) {
+				Button bt = new Button(one[0], Button.Style.PLAIN).pill();
+				bt.onClick(() -> ask(one[1]));
+				suggestions.add(add(bt));
+			}
 		}
 		add(input);
+		add(send);
 		layout();
 	}
 
@@ -249,8 +327,26 @@ final class ForgeAssistantPanel extends Panel {
 	protected void layout() {
 		int x = b.x() + PAD, w = b.w() - 2 * PAD;
 		newChat.bounds(new Rect(b.right() - PAD - Ui.CONTROL_H, b.y() + 2, Ui.CONTROL_H, Ui.CONTROL_H));
-		input.bounds(new Rect(x, b.bottom() - PAD - Ui.CONTROL_H, w, Ui.CONTROL_H));
-		body = new Rect(b.x(), b.y() + HEAD + 4, b.w(), Math.max(0, input.bounds().y() - GAP - (b.y() + HEAD + 4)));
+		chats.bounds(new Rect(newChat.bounds().x() - 2 - Ui.CONTROL_H, b.y() + 2, Ui.CONTROL_H, Ui.CONTROL_H));
+		wide.bounds(new Rect(chats.bounds().x() - 2 - Ui.CONTROL_H, b.y() + 2, Ui.CONTROL_H, Ui.CONTROL_H));
+		// a wide chat reads better in a column of at most 420 px in the middle
+		int col = Math.min(w, 420), cx = b.x() + (b.w() - col) / 2;
+		if (b.w() > 2 * Ui.ASSIST_W) {
+			x = cx;
+			w = col;
+		}
+		int ih = Ui.CHAT_INPUT_H;
+		send.bounds(new Rect(x + w - ih, b.bottom() - PAD - ih, ih, ih));
+		input.bounds(new Rect(x, b.bottom() - PAD - ih, w - ih - 4, ih));
+		int sy = input.bounds().y() - 4 - Ui.PILL_H, sx = x;
+		for (Button bt : suggestions) {
+			int bw = bt.preferredWidth();
+			bt.visible = sx + bw <= x + w;
+			bt.bounds(new Rect(sx, sy, bw, Ui.PILL_H));
+			sx += bw + 4;
+		}
+		int bottom = suggestions.isEmpty() ? input.bounds().y() : sy;
+		body = new Rect(b.x(), b.y() + HEAD + 4, b.w(), Math.max(0, bottom - GAP - (b.y() + HEAD + 4)));
 		List<Bubble> all = new ArrayList<>();
 		if (greeting != null) all.add(greeting);
 		all.addAll(bubbles);
@@ -270,7 +366,7 @@ final class ForgeAssistantPanel extends Panel {
 			Bubble bu = all.get(i);
 			int bw = bu.mine ? Math.min(w - 20, bu.preferredWidthFor(w - 20)) : w;
 			y -= hs[i];
-			bu.bounds(new Rect(bu.mine ? b.right() - PAD - bw : x, y, bw, hs[i]));
+			bu.bounds(new Rect(bu.mine ? x + w - bw : x, y, bw, hs[i]));
 			bu.visible = y + hs[i] > body.y() && y < body.bottom();
 			y -= GAP;
 		}
@@ -292,12 +388,14 @@ final class ForgeAssistantPanel extends Panel {
 	@Override
 	public void render(Ctx x) {
 		if (!visible || b.w() <= 0) return;
+		overlays = x.overlays;
 		Reply got = arrived;
 		Entry pe = pendingEntry;
 		if (got != null && pe != null) {
 			arrived = null;
 			pe.reply = got;
 			pe.thinking = false;
+			pe.answeredAt = System.currentTimeMillis();
 			ChatHistory.answer(got, source);
 			pendingEntry = null;
 			scroll = 0;
@@ -310,13 +408,17 @@ final class ForgeAssistantPanel extends Panel {
 		x.c.icon(Icon.SPARK, b.x() + PAD, b.y() + 7, 1, Palette.accentText());
 		x.c.text("SkyForge AI", b.x() + PAD + 13, b.y() + 8, Typo.Role.HEADING, Palette.text1());
 		String way = way();
-		x.c.text(Typo.fit(way, b.w() - 2 * PAD - 90 - Ui.CONTROL_H, Typo.Role.MUTED), b.x() + PAD + 13 + Typo.width("SkyForge AI", Typo.Role.HEADING) + 8, b.y() + 8,
+		x.c.text(Typo.fit(way, b.w() - 2 * PAD - 90 - 3 * Ui.CONTROL_H, Typo.Role.MUTED), b.x() + PAD + 13 + Typo.width("SkyForge AI", Typo.Role.HEADING) + 8, b.y() + 8,
 				Typo.Role.MUTED, ModelRuntime.route() != null ? Palette.Status.SUCCESS.color() : Palette.text3());
 		x.c.pushClip(body);
 		for (Widget w : children) if (w instanceof Bubble bu && bu.visible) bu.render(x);
 		x.c.popClip();
+		for (Button bt : suggestions) if (bt.visible) bt.render(x);
 		input.render(x);
+		send.render(x);
 		newChat.render(x);
+		chats.render(x);
+		wide.render(x);
 	}
 
 	/** "Online · Claude Sonnet 5.5", "Local · Qwen 3.5 4B", "Own key · …", "Offline · rules". */
@@ -335,7 +437,8 @@ final class ForgeAssistantPanel extends Panel {
 	public Widget hit(double mx, double my) {
 		if (!visible || !b.contains(mx, my)) return null;
 		if (input.bounds().contains(mx, my)) return input.hit(mx, my);
-		if (newChat.bounds().contains(mx, my)) return newChat.hit(mx, my);
+		for (Widget w : new Widget[] {send, newChat, chats, wide}) if (w.bounds().contains(mx, my)) return w.hit(mx, my);
+		for (Button bt : suggestions) if (bt.visible && bt.bounds().contains(mx, my)) return bt.hit(mx, my);
 		if (!body.contains(mx, my)) return this;
 		for (Widget w : children) {
 			if (w instanceof Bubble bu && bu.visible && bu.bounds().contains(mx, my)) {
@@ -359,6 +462,8 @@ final class ForgeAssistantPanel extends Panel {
 	/** One message as a bubble: text lines, table rows, bars, item chips with pictures, buttons as pills. */
 	private final class Bubble extends Panel {
 		final boolean mine, greet;
+		private String time = "";
+		private Copy copy;
 		private final List<Widget> rows = new ArrayList<>();
 		private final List<Button> buttons = new ArrayList<>();
 		private final List<String> plain = new ArrayList<>();
@@ -402,6 +507,18 @@ final class ForgeAssistantPanel extends Panel {
 			buttons.add(add(bt));
 		}
 
+		/** The time under the message (HH:mm), when known. */
+		Bubble at(long ms) {
+			time = ms <= 0 ? "" : TIME.format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()));
+			return this;
+		}
+
+		/** A small copy button in the corner: the whole text to the clipboard. */
+		Bubble copyable() {
+			if (!plain.isEmpty()) copy = add(new Copy(String.join("\n", plain)));
+			return this;
+		}
+
 		int preferredWidthFor(int max) {
 			int w = 0;
 			for (String t : plain) w = Math.max(w, Typo.width(t, Typo.Role.BODY));
@@ -412,6 +529,7 @@ final class ForgeAssistantPanel extends Panel {
 			int inner = w - 2 * PAD, h = PAD;
 			for (Widget r : rows) h += rowH(r, inner) + 3;
 			h += buttonsHeight(inner);
+			if (!time.isEmpty()) h += 9;
 			return h + PAD - 3;
 		}
 
@@ -438,6 +556,7 @@ final class ForgeAssistantPanel extends Panel {
 		@Override
 		protected void layout() {
 			int inner = b.w() - 2 * PAD, y = b.y() + PAD;
+			if (copy != null) copy.bounds(new Rect(b.right() - 13, b.y() + 2, 11, 11));
 			for (Widget r : rows) {
 				int h = rowH(r, inner);
 				r.bounds(new Rect(b.x() + PAD, y, r instanceof Chip ch ? Math.min(inner, ch.preferredWidth()) : inner, h));
@@ -462,6 +581,32 @@ final class ForgeAssistantPanel extends Panel {
 			x.c.round(b, 7, bg);
 			if (!mine) x.c.outline(b, 7, x.c.hair(), Palette.line());
 			renderChildren(x);
+			if (!time.isEmpty()) {
+				int tw = Typo.width(time, Typo.Role.MUTED);
+				x.c.text(time, mine ? b.right() - PAD - tw : b.x() + PAD, b.bottom() - PAD - 6, Typo.Role.MUTED, Palette.text3());
+			}
+		}
+	}
+
+	/** The copy button of an answer: faint, clearer under the mouse; a click copies and says so. */
+	private static final class Copy extends dev.skyforge.ui.widget.Pressable {
+		private final String text;
+
+		Copy(String text) {
+			this.text = text;
+			tooltip = "Copy";
+		}
+
+		@Override
+		protected void click(Ctx x) {
+			net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(text);
+			x.overlays.toast("Copied", Icon.CHECK, Palette.Status.SUCCESS);
+		}
+
+		@Override
+		public void render(Ctx x) {
+			float hot = hoverT(x);
+			x.c.icon(Icon.COPY, b.x() + 1, b.y() + 1, 1, Argb.mix(Palette.text3(), Palette.text1(), hot));
 		}
 	}
 

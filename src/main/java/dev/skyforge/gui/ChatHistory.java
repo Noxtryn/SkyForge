@@ -54,6 +54,21 @@ final class ChatHistory {
 		save();
 	}
 
+	/** The saved chats, newest first (at most {@code max}), for the chat list (redesign R4). */
+	static List<ChatLog> recent(int max) {
+		try {
+			List<ChatLog> all = store().list();
+			return all.size() > max ? new ArrayList<>(all.subList(0, max)) : all;
+		} catch (RuntimeException e) {
+			return new ArrayList<>();
+		}
+	}
+
+	/** Opens a saved chat: new messages go on in it. */
+	static void open(ChatLog chat) {
+		current = chat;
+	}
+
 	/** "New chat": the next message starts a new file (the old one stays). */
 	static void newChat() {
 		current = null;
