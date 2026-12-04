@@ -163,3 +163,11 @@ Nächste Phase: 18 (Einfach-Modus, Settings, Profile), siehe `docs/PHASES.md`.
 
 **Cloud-Dienst seit 30.11.2026 in eigenem Ordner `../SkyGlass-Cloud`** (Wunsch des Besitzers; früher `SkyAttribute/cloud`): ein Dienst für
 SkyGlass, SkyAttribute und SkyForge, Worker-Name und Adresse unverändert (`skyattribute-cloud`). Ältere Stellen mit `cloud/` meinen diesen Ordner.
+
+## Minecraft 26.3 (seit 4.12.2026, Wunsch des Nutzers)
+
+`gradlew build -Pmc=26.3` baut `skyforge-<version>+mc26.3.jar` aus denselben Quellen. `src/main` ist die 26.2-Fassung; was in 26.3
+anders ist, steht mit Marken im Code (`// #mc26.2` am Zeilenende, `//#mc26.3 <code>`, Blöcke - erklärt in `build.gradle`) und
+möglichst nur in `util/Mc` (Maustasten über `Mc.button(e)` - nie `e.button()` direkt; Links über `Mc.openUri`; Tasten mit
+`InputConstants.KEY_…`, kein GLFW mehr). Die Mixins sind mit SkyGlass' `tools/dev/mixin_audit.py --dir …` gegen 26.3 geprüft.
+**26.3 wurde nie gestartet.**

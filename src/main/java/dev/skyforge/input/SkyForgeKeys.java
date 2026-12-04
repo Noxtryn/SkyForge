@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
  * SkyForge's keys (change them under Options > Controls): N opens the dashboard (K is SkyAttribute's, L is Advancements), G shows the
@@ -20,8 +20,8 @@ public final class SkyForgeKeys {
 		KeyMapping.Category category = KeyMapping.Category.register(
 				Identifier.fromNamespaceAndPath(SkyForge.MOD_ID, "main"));
 		openDashboard = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.skyforge.open_dashboard", GLFW.GLFW_KEY_N, category));
-		guide = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyforge.guide", GLFW.GLFW_KEY_G, category));
+				new KeyMapping("key.skyforge.open_dashboard", InputConstants.KEY_N, category));
+		guide = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyforge.guide", InputConstants.KEY_G, category));
 	}
 
 	public static KeyMapping openKey() {

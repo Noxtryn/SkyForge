@@ -18,7 +18,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
  * Das Dashboard. Zeichnet in eigener Größe ({@link UiScale}): die Pose skaliert Entwurfs-Einheiten auf ganze
@@ -205,13 +205,13 @@ public final class DashboardScreen extends Screen {
 			ctx.mouseY = my;
 			ctx.captureDy = 0;
 			ctx.pressed = null;
-			if (e.button() == GLFW.GLFW_MOUSE_BUTTON_4) { // Maus-Zurück-Taste
+			if (dev.skyforge.util.Mc.button(e) == 3) { // Maus-Zurück-Taste
 				ctx.overlays.closeAll();
 				return root.back();
 			}
-			if (ctx.overlays.mouseDown(ctx, mx, my, e.button())) return true;
+			if (ctx.overlays.mouseDown(ctx, mx, my, dev.skyforge.util.Mc.button(e))) return true;
 			Widget before = ctx.focus;
-			boolean used = root.mouseDown(ctx, mx, my, e.button());
+			boolean used = root.mouseDown(ctx, mx, my, dev.skyforge.util.Mc.button(e));
 			// Klick daneben nimmt den Fokus weg
 			if (before != null && ctx.focus == before && ctx.pressed != before) ctx.focus(null);
 			return used;
@@ -224,7 +224,7 @@ public final class DashboardScreen extends Screen {
 		return guarded(() -> {
 			Widget p = ctx.pressed;
 			ctx.pressed = null;
-			if (p != null) p.mouseUp(ctx, dx(e.x()), dx(e.y()) + ctx.captureDy, e.button());
+			if (p != null) p.mouseUp(ctx, dx(e.x()), dx(e.y()) + ctx.captureDy, dev.skyforge.util.Mc.button(e));
 			return p != null;
 		});
 	}
@@ -256,14 +256,14 @@ public final class DashboardScreen extends Screen {
 		Boolean r = null;
 		try {
 			if (ctx.overlays.key(ctx, e)) r = true;
-			else if (e.key() == GLFW.GLFW_KEY_LEFT && e.hasAltDown()) {
+			else if (e.key() == InputConstants.KEY_LEFT && e.hasAltDown()) {
 				r = root.back();
-			} else if (e.key() == GLFW.GLFW_KEY_F && e.hasControlDown()) {
+			} else if (e.key() == InputConstants.KEY_F && e.hasControlDown()) {
 				ctx.focus(root.search());
 				r = true;
 			} else if (ctx.focus != null && ctx.focus.key(ctx, e)) {
 				r = true;
-			} else if (ctx.focus == null && e.key() != GLFW.GLFW_KEY_ESCAPE && SkyForgeKeys.openKey().matches(e)) {
+			} else if (ctx.focus == null && e.key() != InputConstants.KEY_ESCAPE && SkyForgeKeys.openKey().matches(e)) {
 				onClose(); // dieselbe Taste schließt wieder
 				r = true;
 			}
