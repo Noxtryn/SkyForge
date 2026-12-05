@@ -31,6 +31,10 @@ public final class SkyGlassBridge implements Function<Object, Object> {
 		if (in instanceof Screen parent) return new DashboardScreen(DashboardPage.HOME).parent(parent);
 		if (!(in instanceof String s)) return null;
 		if (s.startsWith("ask:")) return ask(s.substring(4));
+		if (s.startsWith("token:")) { // 5.12.2026: SkyGlass's sign-in for the service ("" = none): no guest's questions then
+			dev.skyforge.assistant.llm.CloudClient.bearer(s.substring(6));
+			return Boolean.TRUE;
+		}
 		var world = dev.skyforge.gui.LiveWorld.INSTANCE;
 		return switch (s) {
 			case "ask" -> {

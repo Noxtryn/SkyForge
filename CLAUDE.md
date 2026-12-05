@@ -152,6 +152,8 @@ Seiten mit Forge-Daten zeigen Lade-/Fehler-Zustand, solange `ForgeDb.get()` null
 
 ## Aktueller Stand
 
+0.16.9 (5.12.2026, im SkyGlass-Workspace, Wunsch des Besitzers: Schutz gegen das Leersaugen der Credits): SkyGlass reicht seine Anmeldung über die Brücke weiter („token:<32 hex>“, `compat.SkyGlassBridge`), `CloudClient` schickt sie bei `/v1/plan` und `/v1/chat` als „Authorization: Bearer“ mit - die Fragen zählen dann nicht als Gast (Gäste-Budget des Dienstes, `../SkyGlass-Cloud/src/store.js`). Mit Cloud-Adresse für 26.2 und 26.3 gebaut, in SkyGlass' `libs/nested` gelegt; nichts im Spiel gesehen.
+
 0.16.0 = Phase 16 „Chat-Spalte“ + Phase 17 vorgezogen „Cloud mit Claude“ (30.11.2026): `gui.ForgeAssistantPanel` (Chat, Begrüßung,
 Blasen, Item-Chips, Einwilligung), `ADD_TASKS`/`AddTodos`; Cloud: `CloudClient` (sendet `"app":"skyforge"`), `CloudRuntime`,
 `CloudConfig`, Weg CLOUD; der Dienst (heute `../SkyGlass-Cloud`) fragt Claude Sonnet 5.5 für beide Mods (Anleitung
