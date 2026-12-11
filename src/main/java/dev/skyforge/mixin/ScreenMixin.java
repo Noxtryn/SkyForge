@@ -11,8 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Screen.class)
 public abstract class ScreenMixin {
 	@Inject(method = "extractRenderStateWithTooltipAndSubtitles", require = 0,
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"))
-	private void skyforge$underTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-		dev.skyforge.gui.UnderTooltip.fire((Screen) (Object) this, graphics, mouseX, mouseY, partialTick);
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V")) // #mc<26.4
+			//#mc26.4 at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements()V"))
+	private void skyforge$underTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) { // #mc<26.4
+		dev.skyforge.gui.UnderTooltip.fire((Screen) (Object) this, graphics, mouseX, mouseY, partialTick); // #mc<26.4
+	//#mc26.4 private void skyforge$underTooltip(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		//#mc26.4 dev.skyforge.gui.UnderTooltip.fire((Screen) (Object) this, graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
 	}
 }

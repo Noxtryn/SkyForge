@@ -1,5 +1,10 @@
 # Changelog
 
+## Next
+
+- **Also builds for Minecraft 26.4** (`gradlew build -Pmc=26.4`), from the same code as 26.2 and 26.3: what is called differently there is in `src/mc26.4/rules.txt`, the few other
+  places carry a mark (`#mc26.4`, `#mc<26.4`; the marks are explained in `build.gradle`). Everything is as before, the forge helper still lies under the tooltip. Tested without the game.
+
 ## 0.16.8 (2026-11-30) - knows much more
 
 - **SkyGlass AI can ask SkyForge** (inside SkyGlass): when you ask SkyGlass AI about anything forged, Claude asks SkyForge one sentence
