@@ -21,6 +21,7 @@ import dev.skyforge.ui.widget.Card;
 import dev.skyforge.ui.widget.Ctx;
 import dev.skyforge.ui.widget.EmptyState;
 import dev.skyforge.ui.widget.Label;
+import dev.skyforge.ui.widget.ListRow;
 import dev.skyforge.ui.widget.ProgressBar;
 import dev.skyforge.ui.widget.Widget;
 import java.util.ArrayList;
@@ -28,8 +29,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Home, a real dashboard (redesign R3): a row of tiles - plan, forge, tasks, materials - each a button to its page, below the next
- * steps, the forge slots and what was read from the game. Without a goal: "Pick a goal" with three templates. Built anew only when
+ * Home (dashboard of 15.12.2026): on top the one thing to do now with its button ({@link Hero}), a row of tiles - plan, forge, tasks,
+ * materials - each a button to its page, below what comes after that and the forge slots. Without a goal: "Pick a goal" with three templates. Built anew only when
  * the data changes.
  */
 public final class HomePage extends Page {
@@ -38,6 +39,7 @@ public final class HomePage extends Page {
 	private final List<Button> starters = new ArrayList<>();
 	private final List<Tile> tiles = new ArrayList<>();
 	private EmptyState empty;
+	private Hero hero;
 	private int seenVersion = -1, seenRevision = -1, seenForge = -1;
 	private long builtAt;
 	private int seenSchedule = -1, seenTasks = -1;
@@ -60,6 +62,7 @@ public final class HomePage extends Page {
 		starters.clear();
 		tiles.clear();
 		empty = null;
+		hero = null;
 		seenVersion = ForgePlanCache.version();
 		seenRevision = ForgePlanStore.revision();
 		seenForge = dev.skyforge.config.ForgeSlotsStore.revision();
@@ -96,6 +99,13 @@ public final class HomePage extends Page {
 			return;
 		}
 
+		// the one thing to do now, the rest of the tasks below
+		List<dev.skyforge.tasks.TaskEngine.Task> tasks = new ArrayList<>();
+		for (dev.skyforge.tasks.TaskEngine.Task t : dev.skyforge.gui.TasksCache.tasks()) {
+			if (t.kind() != dev.skyforge.tasks.TaskEngine.Kind.WAIT) tasks.add(t);
+		}
+		hero = add(hero(tasks.isEmpty() ? null : tasks.get(0)));
+
 		// the tiles: everything important at a glance
 		Tile plan = tile(DashboardPage.PLANNER, "Plan").value(Math.round(r.totalProgress * 100) + " %").progress(r.totalProgress)
 				.caption(r.complete ? "Everything is made" : r.estimateSeconds >= 0 ? "about " + ForgeFmt.duration(r.estimateSeconds) + " of forging left" : p.name);
@@ -117,12 +127,8 @@ public final class HomePage extends Page {
 		else if (ready > 0) forgeTile.value(ready + " ready").valueColor(Palette.theme().success()).caption(running > 0 ? running + " still running" : "Collect them");
 		else if (running > 0) forgeTile.value(running + " running").caption(nextIn > 0 ? "next in " + ForgeFmt.duration(nextIn) : "");
 		else forgeTile.value("Free").valueColor(Palette.theme().warning()).caption(p.slots + " slot" + (p.slots == 1 ? "" : "s") + " empty");
-		int todo = 0;
-		String first = "";
-		for (dev.skyforge.tasks.TaskEngine.Task t : dev.skyforge.gui.TasksCache.tasks()) {
-			if (t.kind() == dev.skyforge.tasks.TaskEngine.Kind.WAIT) continue;
-			if (todo++ == 0) first = t.title();
-		}
+		int todo = tasks.size();
+		String first = todo == 0 ? "" : tasks.get(0).title();
 		tile(DashboardPage.TASKS, "Tasks").value(todo == 0 ? "None" : String.valueOf(todo)).caption(todo == 0 ? "The forge is working" : first);
 		List<dev.skyforge.stock.StockBook.Source> src0 = dev.skyforge.config.ForgeStockStore.book().sources();
 		long last = 0;
@@ -130,22 +136,19 @@ public final class HomePage extends Page {
 		tile(DashboardPage.MATERIALS, "Materials").value(src0.isEmpty() ? "-" : src0.size() + " read")
 				.caption(src0.isEmpty() ? "Open your sacks once" : "last " + MaterialsPage.ago(last));
 
-		// the next steps
-		Card next = card("Next");
-		int n = 0;
-		for (dev.skyforge.tasks.TaskEngine.Task t : dev.skyforge.gui.TasksCache.tasks()) {
-			if (t.kind() == dev.skyforge.tasks.TaskEngine.Kind.WAIT) continue;
-			if (n++ >= 3) break;
-			next.add(new Label(n + ".  " + t.title(), Typo.Role.BODY).wrap());
-			next.add(new Label("     " + t.detail(), Typo.Role.MUTED).wrap());
+		// what comes after that
+		Card next = card("After that");
+		for (int i = 1; i < Math.min(6, tasks.size()); i++) {
+			dev.skyforge.tasks.TaskEngine.Task t = tasks.get(i);
+			ListRow lr = new ListRow(icon(t.kind()), Palette::accent, t.title(), null).chevron();
+			lr.tooltip = t.detail();
+			lr.onClick(() -> openTask(t));
+			next.add(lr);
 		}
-		if (n == 0) next.add(new Label("Nothing to do right now - the forge is working.", Typo.Role.MUTED).wrap());
-		Button tb = new Button("Tasks", Button.Style.PLAIN).icon(Icon.CLOCK);
-		tb.onClick(() -> nav.open(DashboardPage.TASKS, null));
-		next.add(tb);
+		if (tasks.size() <= 1) next.add(new Label("Nothing else right now.", Typo.Role.MUTED).wrap());
 
 		// the forge
-		Card forge = card("Forge");
+		Card forge = card("Forge slots");
 		forge.add(new Label(p.slots + " slot" + (p.slots == 1 ? "" : "s") + (p.quickForge > 0 ? " · Quick Forge " + p.quickForge + " %" : "")
 				+ (p.fromGame ? " · read from the game" : " · set by hand"), Typo.Role.BODY).wrap());
 		dev.skyforge.slots.ForgeSlots fs = dev.skyforge.config.ForgeSlotsStore.get();
@@ -174,28 +177,52 @@ public final class HomePage extends Page {
 			}
 			if (sch.doneAt() > 0) forge.add(new Label("Everything done " + ForgeFmt.when(sch.doneAt()), Typo.Role.MUTED));
 		}
-		Button fb = new Button("Forge", Button.Style.PLAIN).icon(Icon.ANVIL);
-		fb.onClick(() -> nav.open(DashboardPage.FORGE, null));
-		forge.add(fb);
-
-		// what was read
-		Card read = card("From the game");
-		List<dev.skyforge.stock.StockBook.Source> src = dev.skyforge.config.ForgeStockStore.book().sources();
-		if (src.isEmpty()) {
-			read.add(new Label("Nothing read yet. Open your sacks, Ender Chest and backpacks once in SkyBlock - SkyForge remembers them.",
-					Typo.Role.MUTED).wrap());
-		} else {
-			List<String> parts = new ArrayList<>();
-			for (dev.skyforge.stock.StockBook.Source s : src) {
-				if (parts.size() >= 4) break;
-				parts.add(s.label + " " + MaterialsPage.ago(s.readAt));
-			}
-			read.add(new Label(String.join(" · ", parts) + (src.size() > 4 ? " · +" + (src.size() - 4) + " more" : ""), Typo.Role.BODY).wrap());
-			Button mat = new Button("Materials", Button.Style.PLAIN).icon(Icon.LIST);
-			mat.onClick(() -> nav.open(DashboardPage.MATERIALS, null));
-			read.add(mat);
-		}
 		requestLayout();
+	}
+
+	private Hero hero(dev.skyforge.tasks.TaskEngine.Task t) {
+		if (t == null) {
+			return new Hero("All good", "The forge is working", "Nothing to do right now. Home says so as soon as something is ready.")
+					.action("Open Forge", Icon.ANVIL, () -> nav.open(DashboardPage.FORGE, null))
+					.other("All tasks", () -> nav.open(DashboardPage.TASKS, null));
+		}
+		if (t.kind() == dev.skyforge.tasks.TaskEngine.Kind.DONE) {
+			return new Hero("Done", t.title(), "Pick the next goal.").action("New goal", Icon.TARGET, () -> nav.open(DashboardPage.PLANNER, null));
+		}
+		String label = switch (t.kind()) {
+			case COLLECT_SLOT, START -> "Open Forge";
+			case GATHER -> way(t) ? "Show the way" : "Open Materials";
+			case COINS -> "Open Materials";
+			default -> "Open plan";
+		};
+		return new Hero("Do this now", t.title(), t.detail()).action(label, way(t) ? Icon.PIN : icon(t.kind()), () -> {
+			if (way(t)) {
+				dev.skyforge.gui.guide.GuideRuntime.showTheWay(t.item());
+				net.minecraft.client.Minecraft.getInstance().gui.setScreen(null);
+			} else openTask(t);
+		}).other("All tasks", () -> nav.open(DashboardPage.TASKS, null));
+	}
+
+	/** Something to gather whose place is known: the guide leads there. */
+	private static boolean way(dev.skyforge.tasks.TaskEngine.Task t) {
+		return t.kind() == dev.skyforge.tasks.TaskEngine.Kind.GATHER && t.item() != null && !dev.skyforge.sources.Sources.of(t.item()).isEmpty();
+	}
+
+	private static Icon icon(dev.skyforge.tasks.TaskEngine.Kind k) {
+		return switch (k) {
+			case COLLECT_SLOT, START -> Icon.ANVIL;
+			case GATHER, COINS -> Icon.BOX;
+			default -> Icon.TARGET;
+		};
+	}
+
+	/** The page where a task is done. */
+	private void openTask(dev.skyforge.tasks.TaskEngine.Task t) {
+		nav.open(switch (t.kind()) {
+			case COLLECT_SLOT, START -> DashboardPage.FORGE;
+			case GATHER, COINS -> DashboardPage.MATERIALS;
+			default -> DashboardPage.PLANNER;
+		}, null);
 	}
 
 	private Tile tile(DashboardPage page, String title) {
@@ -230,14 +257,18 @@ public final class HomePage extends Page {
 			return;
 		}
 		int top = b.y();
+		if (hero != null) {
+			hero.bounds(new Rect(b.x(), top, b.w(), hero.heightFor(b.w())));
+			top = hero.bounds().bottom() + Ui.GAP;
+		}
 		if (!tiles.isEmpty()) {
 			int per = b.w() >= 520 ? 4 : 2;
 			int tw = (b.w() - (per - 1) * Ui.GAP) / per;
 			for (int i = 0; i < tiles.size(); i++) {
 				int row = i / per, col = i % per;
-				tiles.get(i).bounds(new Rect(b.x() + col * (tw + Ui.GAP), b.y() + row * (Tile.H + Ui.GAP), tw, Tile.H));
+				tiles.get(i).bounds(new Rect(b.x() + col * (tw + Ui.GAP), top + row * (Tile.H + Ui.GAP), tw, Tile.H));
 			}
-			top = b.y() + ((tiles.size() + per - 1) / per) * (Tile.H + Ui.GAP);
+			top += ((tiles.size() + per - 1) / per) * (Tile.H + Ui.GAP);
 		}
 		boolean two = b.w() >= 520;
 		int colW = two ? (b.w() - Ui.GAP) / 2 : b.w();
@@ -255,7 +286,8 @@ public final class HomePage extends Page {
 			for (Widget k : card.children()) {
 				int kh = rowHeight(k, inner);
 				int kw = k instanceof Button bt ? Math.min(body.w(), bt.preferredWidth()) : body.w();
-				k.bounds(new Rect(body.x(), cy, kw, kh));
+				if (k instanceof ListRow) k.bounds(new Rect(body.x() - Ui.S4, cy, body.w() + Ui.S8, kh));
+				else k.bounds(new Rect(body.x(), cy, kw, kh));
 				cy += kh + Ui.S4;
 			}
 			colY[col] += card.bounds().h() + Ui.GAP;
@@ -266,6 +298,7 @@ public final class HomePage extends Page {
 	private static int rowHeight(Widget k, int w) {
 		if (k instanceof Label l) return l.heightFor(w);
 		if (k instanceof ProgressBar) return ProgressBar.H + 2;
+		if (k instanceof ListRow) return Ui.ROW_H;
 		return Ui.CONTROL_H;
 	}
 

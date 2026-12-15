@@ -25,12 +25,12 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Der Rahmen des Dashboards: Kopfzeile (Logo, Seitentitel, Suche, Profil, Assistent, Zahnrad), Seitenleiste, Hauptfenster,
- * Assistent. Wird es schmal, klappt zuerst der Assistent ein, dann die ausgeklappte Seitenleiste.
+ * Der Rahmen des Dashboards (seit 15.12.2026): Kopfzeile (Logo, Zurück, Titel, breite Suche, Profil, Assistent, Zahnrad), darunter
+ * die Seiten als Reiter ({@link TabBar}), dann Hauptfenster und Assistent. Wird es schmal, klappt der Assistent ein.
  */
 final class DashboardRoot extends Panel implements Nav {
 	private final Ctx ctx;
-	private final Sidebar sidebar;
+	private final TabBar tabs;
 	private final ForgeAssistantPanel assistant;
 	private final PageHost host = new PageHost();
 	private final TextField search;
@@ -48,17 +48,16 @@ final class DashboardRoot extends Panel implements Nav {
 	private final java.util.ArrayDeque<Entry> history = new java.util.ArrayDeque<>();
 	private SearchResults searchResults;
 	private Rect dash = Rect.ZERO, header = Rect.ZERO;
-	private int sideW;
-	private boolean wordmark;
-	private String shownTitle = "", shownSubtitle = "", shownTitleSource = "";
-	private int titleX;
+	private String shownTitle = "", shownTitleSource = "";
+	/** Where the title starts without the back button, and where the search ends. */
+	private int titleX, searchRight;
 
 	DashboardRoot(Ctx ctx) {
 		this.ctx = ctx;
-		sidebar = add(new Sidebar(this::select));
+		tabs = add(new TabBar(this::select));
 		assistant = add(new ForgeAssistantPanel(this));
 		add(host);
-		search = add(TextField.search("Search items…"));
+		search = add(TextField.search("Search items and pages (Ctrl+K)"));
 		search.onChange(this::searchChanged);
 		search.onSubmit(s -> {
 			if (searchResults != null && ctx.overlays.top() == searchResults) searchResults.confirmKey(ctx);
@@ -66,7 +65,7 @@ final class DashboardRoot extends Panel implements Nav {
 		backButton = add(new IconButton(Icon.CHEVRON_LEFT, "Back (Alt+Left)"));
 		backButton.onClick(this::back);
 		profile = add(new ProfileButton());
-		assistToggle = add(new IconButton(Icon.PANEL_RIGHT, "Assistant"));
+		assistToggle = add(new IconButton(Icon.SPARK, "Assistant"));
 		assistToggle.onClick(this::toggleAssistant);
 		dataStatus = add(new DataStatus());
 		ForgeDb.request(); // forge data loads in the background the first time the dashboard opens
@@ -88,6 +87,20 @@ final class DashboardRoot extends Panel implements Nav {
 		return search;
 	}
 
+	/** Ctrl+K / Ctrl+F: the search is ready to type; nothing typed yet shows every page. */
+	void openSearch() {
+		ctx.focus(search);
+		if (search.value().isBlank()) results("");
+		else searchChanged(search.value());
+	}
+
+	/** Ctrl+1 … 9: the tab with that number (from 0). */
+	boolean selectTab(int i) {
+		if (i < 0 || i >= DashboardPage.tabs().size()) return false;
+		select(DashboardPage.tabs().get(i));
+		return true;
+	}
+
 	DashboardPage current() {
 		return current;
 	}
@@ -107,10 +120,10 @@ final class DashboardRoot extends Panel implements Nav {
 	}
 
 	private boolean assistantFits() {
-		return dash.w() - Ui.SIDEBAR_W - Ui.ASSIST_W >= Ui.MAIN_MIN_W;
+		return dash.w() - Ui.ASSIST_W >= Ui.MAIN_MIN_W;
 	}
 
-	/** Seitenleiste, Zahnrad: wie {@link #open} ohne Argument. */
+	/** Reiter, Zahnrad: wie {@link #open} ohne Argument. */
 	void select(DashboardPage p) {
 		open(p, null);
 	}
@@ -142,7 +155,7 @@ final class DashboardRoot extends Panel implements Nav {
 		currentArg = arg;
 		Page page = pages.computeIfAbsent(p, this::create);
 		page.open(arg);
-		sidebar.active(p == DashboardPage.ITEM ? DashboardPage.ITEMS : p);
+		tabs.active(p == DashboardPage.ITEM ? DashboardPage.ITEMS : p);
 		gear.active = p == DashboardPage.SETTINGS;
 		backButton.visible = !history.isEmpty();
 		host.show(ctx, p, page, scrollY);
@@ -153,22 +166,29 @@ final class DashboardRoot extends Panel implements Nav {
 		}
 	}
 
-	/** Suche in der Kopzeile: Treffer als Liste darunter, Enter öffnet den ersten. */
+	/** Suche in der Kopfzeile: Seiten und Treffer als Liste darunter, Pfeiltasten wählen, Enter öffnet. */
 	private void searchChanged(String text) {
-		dev.skyforge.forge.ForgeCatalog d = ForgeDb.get();
-		if (text == null || text.isBlank() || d == null) {
+		if (text == null || text.isBlank()) {
 			if (searchResults != null) ctx.overlays.close(searchResults);
 			return;
 		}
-		java.util.List<dev.skyforge.forge.ForgeItem> hits = dev.skyforge.forge.ForgeQuery.search(d, text, 40);
+		results(text);
+	}
+
+	private void results(String text) {
+		dev.skyforge.forge.ForgeCatalog d = ForgeDb.get();
+		java.util.List<dev.skyforge.forge.ForgeItem> hits = d == null || text.isBlank() ? java.util.List.of()
+				: dev.skyforge.forge.ForgeQuery.search(d, text, 40);
+		java.util.List<DashboardPage> found = DashboardPage.find(text, false);
+		if (found.isEmpty() && hits.isEmpty()) found = DashboardPage.find(text, true);
 		if (searchResults == null || ctx.overlays.top() != searchResults) {
-			searchResults = new SearchResults(search.bounds(), id -> {
+			searchResults = new SearchResults(search.bounds(), (page, arg) -> {
 				search.value("");
-				open(DashboardPage.ITEM, id);
+				open(page, arg);
 			});
 			ctx.overlays.open(searchResults);
 		}
-		searchResults.set(hits, text);
+		searchResults.set(found, hits);
 	}
 
 	private Page create(DashboardPage p) {
@@ -198,21 +218,15 @@ final class DashboardRoot extends Panel implements Nav {
 		Settings s = Settings.get();
 		Rect d = dash;
 		header = new Rect(d.x(), d.y(), d.w(), Ui.HEADER_H);
-		int bodyY = header.bottom();
+		tabs.bounds(new Rect(d.x(), header.bottom(), d.w(), Ui.TABS_H));
+		int bodyY = tabs.bounds().bottom();
 		int bodyH = Math.max(0, d.bottom() - bodyY);
 
-		sideW = s.sidebarExpanded ? Ui.SIDEBAR_W_EXPANDED : Ui.SIDEBAR_W;
-		int assistW = s.assistantOpen ? Ui.ASSIST_W : 0;
-		if (d.w() - sideW - assistW < Ui.MAIN_MIN_W) assistW = 0; // zuerst Assistent einklappen
-		if (d.w() - sideW - assistW < Ui.MAIN_MIN_W) sideW = Ui.SIDEBAR_W; // dann die Seitenleiste
-		if (s.assistantOpen && s.assistantWide) assistW = d.w() - sideW; // the wide chat (redesign R4): the page steps aside
-		boolean expanded = sideW == Ui.SIDEBAR_W_EXPANDED;
-
-		sidebar.expanded(expanded);
-		sidebar.bounds(new Rect(d.x(), bodyY, sideW, bodyH));
+		int assistW = s.assistantOpen && assistantFits() ? Ui.ASSIST_W : 0; // schmal: der Assistent klappt ein
+		if (s.assistantOpen && s.assistantWide) assistW = d.w(); // the wide chat (redesign R4): the page steps aside
 		assistant.visible = assistW > 0;
 		assistant.bounds(new Rect(d.right() - assistW, bodyY, assistW, bodyH));
-		host.bounds(new Rect(d.x() + sideW, bodyY, Math.max(0, d.w() - sideW - assistW), bodyH));
+		host.bounds(new Rect(d.x(), bodyY, Math.max(0, d.w() - assistW), bodyH));
 		assistToggle.active = assistW > 0;
 		assistToggle.tooltip = assistW > 0 ? "Hide assistant" : "Show assistant";
 
@@ -225,15 +239,11 @@ final class DashboardRoot extends Panel implements Nav {
 		x = assistToggle.bounds().x() - Ui.S8;
 		int pw = d.w() >= 560 ? profile.preferredWidth() : 84;
 		profile.bounds(new Rect(x - pw, cy, pw, Ui.CONTROL_H));
-		x = profile.bounds().x() - Ui.S8;
-		int sw = Math.max(90, Math.min(200, host.bounds().w() / 3));
-		search.bounds(new Rect(x - sw, cy, sw, Ui.CONTROL_H));
-
-		wordmark = expanded;
-		titleX = Math.max(d.x() + sideW + Ui.PAD, d.x() + Ui.S12 + 20 + Ui.S12);
-		backButton.bounds(new Rect(titleX - 4, cy, Ui.CONTROL_H, Ui.CONTROL_H));
+		searchRight = profile.bounds().x() - Ui.S8;
+		titleX = d.x() + Ui.S12 + 20 + Ui.S8;
+		backButton.bounds(new Rect(titleX - 2, cy, Ui.CONTROL_H, Ui.CONTROL_H));
 		int stW = dataStatus.preferredWidth();
-		dataStatus.bounds(new Rect(search.bounds().x() - Ui.S8 - stW, header.y() + (header.h() - Badge.H) / 2, stW, Badge.H));
+		dataStatus.bounds(new Rect(searchRight - stW, header.y() + (header.h() - Badge.H) / 2, stW, Badge.H));
 		layoutHeaderTitle();
 	}
 
@@ -241,17 +251,17 @@ final class DashboardRoot extends Panel implements Nav {
 		return backButton.visible ? backButton.bounds().right() + Ui.S8 : titleX;
 	}
 
+	/** Titel (Name der Mod, auf Unterseiten deren Titel), die Suche im ganzen Platz daneben, die Zeile rechts neben den Reitern. */
 	private void layoutHeaderTitle() {
-		int right = dataStatus.visible ? dataStatus.bounds().x() : search.bounds().x();
+		int right = dataStatus.visible ? dataStatus.bounds().x() - Ui.S8 : searchRight;
 		int tx = titleStart();
-		int avail = right - Ui.S16 - tx;
 		Page p = pages.get(current);
-		String title = p != null && p.title() != null ? p.title() : current.label;
-		shownTitle = Typo.fit(title, avail, Typo.Role.TITLE);
+		String title = p != null && p.title() != null ? p.title() : current.group != null ? "SkyForge" : current.label;
+		shownTitle = Typo.fit(title, Math.max(0, (right - tx) / 2 - Ui.S16), Typo.Role.TITLE);
+		int sx = tx + Typo.width(shownTitle, Typo.Role.TITLE) + Ui.S16;
+		search.bounds(new Rect(sx, header.y() + (header.h() - Ui.CONTROL_H) / 2, Math.max(0, right - sx), Ui.CONTROL_H));
 		String sub = p != null ? p.subtitle() : null;
-		if (sub == null || !Settings.get().expertMode) sub = current.purpose;
-		int subX = tx + Typo.width(shownTitle, Typo.Role.TITLE) + Ui.S12;
-		shownSubtitle = sub == null ? "" : Typo.fit(sub, right - Ui.S16 - subX, Typo.Role.MUTED);
+		tabs.note(sub == null || !Settings.get().expertMode ? current.purpose : sub);
 	}
 
 	/** Loading state of the forge data in der Kopfzeile; verschwindet, sobald sie bereit sind. */
@@ -314,18 +324,10 @@ final class DashboardRoot extends Panel implements Nav {
 		x.c.pushClip(dash);
 		// Kopfzeile
 		x.c.hline(dash.x(), header.bottom() - x.c.hair(), dash.w(), Palette.line());
-		Rect tile = new Rect(dash.x() + (wordmark ? Ui.S12 : (sideW - 20) / 2), header.y() + (header.h() - 20) / 2, 20, 20);
+		Rect tile = new Rect(dash.x() + Ui.S12, header.y() + (header.h() - 20) / 2, 20, 20);
 		dev.skyforge.ui.Logo.draw(x.c, tile.x(), tile.y(), tile.w());
-		if (wordmark) {
-			x.c.text("SkyForge", tile.right() + Ui.S8, header.y() + (header.h() - 7) / 2, Typo.Role.HEADING, Palette.text1());
-		}
 		int ty = header.y() + (header.h() - Typo.capHeight(Typo.Role.TITLE)) / 2;
-		int tx = titleStart();
-		x.c.text(shownTitle, tx, ty, Typo.Role.TITLE, Palette.text1());
-		if (!shownSubtitle.isEmpty()) {
-			x.c.text(shownSubtitle, tx + Typo.width(shownTitle, Typo.Role.TITLE) + Ui.S12, ty + Typo.capHeight(Typo.Role.TITLE) - 7,
-					Typo.Role.MUTED, Palette.text2());
-		}
+		x.c.text(shownTitle, titleStart(), ty, Typo.Role.TITLE, Palette.text1());
 		renderChildren(x);
 		x.c.popClip();
 	}

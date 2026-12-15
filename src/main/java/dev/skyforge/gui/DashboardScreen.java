@@ -258,8 +258,11 @@ public final class DashboardScreen extends Screen {
 			if (ctx.overlays.key(ctx, e)) r = true;
 			else if (e.key() == InputConstants.KEY_LEFT && e.hasAltDown()) {
 				r = root.back();
-			} else if (e.key() == InputConstants.KEY_F && e.hasControlDown()) {
-				ctx.focus(root.search());
+			} else if ((e.key() == InputConstants.KEY_K || e.key() == InputConstants.KEY_F) && e.hasControlDown()) {
+				root.openSearch();
+				r = true;
+			} else if (e.key() >= InputConstants.KEY_1 && e.key() <= InputConstants.KEY_9 && e.hasControlDown() && !e.hasAltDown()
+					&& root.selectTab(e.key() - InputConstants.KEY_1)) { // ohne Alt: AltGr+7 ist "{"
 				r = true;
 			} else if (ctx.focus != null && ctx.focus.key(ctx, e)) {
 				r = true;

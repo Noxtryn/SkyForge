@@ -43,7 +43,7 @@ public final class SettingsPage extends Page {
 	private int tab;
 	private final List<Card> cards = new ArrayList<>();
 	private final List<List<Widget>> cardRows = new ArrayList<>();
-	/** Gleicht Bedienelemente mit den Einstellungen ab (falls sie anderswo geändert wurden, z. B. Seitenleisten-Knopf). */
+	/** Gleicht Bedienelemente mit den Einstellungen ab (falls sie anderswo geändert wurden, z. B. Assistent-Knopf). */
 	private final List<Runnable> sync = new ArrayList<>();
 	/** Redesign R6: one search over every setting of every tab, "Changed" (only what differs from the start), reset per entry. */
 	private final TextField search = TextField.search("Search settings…");
@@ -112,7 +112,7 @@ public final class SettingsPage extends Page {
 	private void simple() {
 		Settings s = Settings.get();
 		Card c = card("Settings");
-		row(c, new SettingRow("Expert mode", "Shows every page and every setting", new Toggle(s.expertMode, v -> {
+		row(c, new SettingRow("Expert mode", "Shows more details and every setting", new Toggle(s.expertMode, v -> {
 			s.expertMode = v;
 			Settings.changed();
 		})));
@@ -330,12 +330,6 @@ public final class SettingsPage extends Page {
 					s.size = sizes[i];
 					Settings.changed();
 				})));
-		Toggle side = new Toggle(s.sidebarExpanded, v -> {
-			s.sidebarExpanded = v;
-			Settings.changed();
-		});
-		sync.add(() -> side.on = Settings.get().sidebarExpanded);
-		row(layout, new SettingRow("Sidebar labels", "Show page names next to the icons", side));
 		Toggle assist = new Toggle(s.assistantOpen, v -> {
 			s.assistantOpen = v;
 			Settings.changed();

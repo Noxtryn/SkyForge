@@ -8,7 +8,7 @@ Forge-Planer für Hypixel SkyBlock, vor allem für Ironman: der Forge-Planer aus
 SkyAttribute** (Wunsch des Besitzers, 30.11.2026) – nur mit Forge-Daten statt Shards. Später werden SkyAttribute und SkyForge in
 SkyGlass eingehängt (Phase 10).
 
-- **Dashboard** wie SkyAttribute: Seitenleiste links, Hauptfenster Mitte, Assistent rechts, oben Profil-Wechsler, Suche, Zahnrad.
+- **Dashboard** wie SkyAttribute: Seiten als Reiter oben (seit 15.12.2026, vorher Seitenleiste), Hauptfenster Mitte, Assistent rechts, oben Profil-Wechsler, Suche, Zahnrad.
 - **Forge-Wissen**: jedes Item mit Forge- oder Crafting-Rezept, Zeit, Zutaten, wofür es gebraucht wird.
 - **Planer**: Ziel (z. B. Divan's Drill) → Baum bis zu den Rohstoffen, habe/brauche, Teile, Forge-Zeit mit Slots und Quick Forge,
   Schritte („jetzt in die Forge“, „als Nächstes sammeln“), ohne Bazaar.
@@ -128,7 +128,7 @@ SkyGlass eingehängt (Phase 10).
 - `.util` – `Guard` (Fehler abfangen, einmal loggen, Teil abschalten)
 - `.ui`, `.ui.widget`, `.ui.overlay` – Design-System aus SkyAttribute (Theme, Palette, Typo, Canvas, Icon mit `ANVIL`/`CLOCK`,
   Bausteine, Overlays); `ItemIcon` zeichnet ein Forge-Item (Kopf/Item, Kachel solange die Skin lädt)
-- `.gui` – `DashboardScreen`, `DashboardRoot` (Rahmen, Verlauf, Suche nach Items), `Sidebar`, `ProfileButton` (Plan-Profile),
+- `.gui` – `DashboardScreen`, `DashboardRoot` (Rahmen, Verlauf, Suche nach Items), `TabBar` (Seiten als Reiter), `ProfileButton` (Plan-Profile),
   `ForgeAssistantPanel` (rechte Spalte „SkyForge AI“: Plan in Sätzen + nächste drei Schritte; der Chat kommt in Phase 14–16),
   `ForgePlanCache`, `ForgeScheduleCache`, `SearchResults`, `PageHost`, `Nav`, `DashboardPage`
 - `.gui.page` – `HomePage`, `HudPage`, `TasksPage`, `MaterialsPage`, `ForgePage` (+ `ForgeTimeline`), `ItemsPage` (+ `ItemGrid`, `ItemRow`), `ItemPage`, `ForgePlannerPage` (+ `ForgeTree`), `SettingsPage`
@@ -151,6 +151,10 @@ Seiten mit Forge-Daten zeigen Lade-/Fehler-Zustand, solange `ForgeDb.get()` null
 `ForgeDb.state()` oder `ForgePlanCache.version()` ändert.
 
 ## Aktueller Stand
+
+Dashboard neu (15.12.2026, Wunsch des Besitzers: übersichtlicher, alles schnell erreichbar; **gebaut und getestet für 26.2, 26.3 und 26.4, nie im Spiel gesehen**): `gui.TabBar` statt
+`Sidebar` (alle gebauten Seiten als Reiter, auch ohne Expert mode), breite Suche mit Seiten (`SearchResults`, `DashboardPage.find`), Tasten Strg+K/Strg+F und
+Strg+1 … 9, Home mit `gui.page.Hero` (die eine nächste Handlung). Gleich in beiden Mods. `Settings.sidebarExpanded` hat keine Wirkung mehr.
 
 0.16.9 (5.12.2026, im SkyGlass-Workspace, Wunsch des Besitzers: Schutz gegen das Leersaugen der Credits): SkyGlass reicht seine Anmeldung über die Brücke weiter („token:<32 hex>“, `compat.SkyGlassBridge`), `CloudClient` schickt sie bei `/v1/plan` und `/v1/chat` als „Authorization: Bearer“ mit - die Fragen zählen dann nicht als Gast (Gäste-Budget des Dienstes, `../SkyGlass-Cloud/src/store.js`). Mit Cloud-Adresse für 26.2 und 26.3 gebaut, in SkyGlass' `libs/nested` gelegt; nichts im Spiel gesehen.
 

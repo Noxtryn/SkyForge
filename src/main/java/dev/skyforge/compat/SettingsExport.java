@@ -35,13 +35,11 @@ public final class SettingsExport {
 		List<Map<String, Object>> out = new ArrayList<>();
 
 		String page = "General";
-		out.add(toggle("expertMode", page, "Dashboard", "Expert mode", "Every page and every setting in the dashboard", () -> s.expertMode, v -> s.expertMode = v));
+		out.add(toggle("expertMode", page, "Dashboard", "Expert mode", "More details and every setting in the dashboard", () -> s.expertMode, v -> s.expertMode = v));
 		out.add(toggle("rememberLastPage", page, "Dashboard", "Remember last page", "Open the dashboard where you left it", () -> s.rememberLastPage,
 				v -> s.rememberLastPage = v));
 		out.add(choice("size", page, "Dashboard", "Size", "Scales the whole dashboard in whole screen pixels", new String[] {"Small", "Normal", "Large"},
 				new String[] {Settings.SIZE_SMALL, Settings.SIZE_NORMAL, Settings.SIZE_LARGE}, () -> s.size, v -> s.size = v));
-		out.add(toggle("sidebarExpanded", page, "Dashboard", "Sidebar labels", "Page names next to the icons", () -> s.sidebarExpanded,
-				v -> s.sidebarExpanded = v));
 		out.add(toggle("assistantOpen", page, "Dashboard", "Assistant column", "The chat on the right of the dashboard", () -> s.assistantOpen,
 				v -> s.assistantOpen = v));
 		out.add(choice("backdrop", page, "Dashboard", "Background", "Behind the dashboard", new String[] {"Dim", "Blur"},

@@ -20,6 +20,8 @@ public final class Ui {
 	public static final int ROW_H = 24;
 	public static final int CONTROL_H = 20;
 	public static final int HEADER_H = 40;
+	/** Die Seiten als Reiter unter der Kopfzeile. */
+	public static final int TABS_H = 30;
 	public static final int CARD_HEAD_H = 28;
 
 	// Radien
@@ -29,10 +31,8 @@ public final class Ui {
 	public static final int R_SMALL = 4;
 
 	// Spalten
-	public static final int SIDEBAR_W = 44;
-	public static final int SIDEBAR_W_EXPANDED = 150;
 	public static final int ASSIST_W = 200;
-	/** Mindestbreite des Hauptfensters, bevor Assistent bzw. Seitenleiste einklappen. */
+	/** Mindestbreite des Hauptfensters, bevor der Assistent einklappt. */
 	public static final int MAIN_MIN_W = 340;
 
 	// Dashboard-Größe (wächst mit dem Fenster zwischen Minimum und Maximum)

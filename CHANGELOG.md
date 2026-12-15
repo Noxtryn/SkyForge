@@ -2,6 +2,12 @@
 
 ## Next
 
+- **A new, clearer dashboard:** the side bar is gone. Every page is now a tab with its name right under the header - always all of them,
+  also without expert mode. Home starts with the one thing to do now in big letters and the button that does it (collect from the forge, start a part, gather),
+  below it the tiles and what comes after that.
+- **Everything one step away:** `Ctrl+K` (or `Ctrl+F`) opens the search, which is wide now and finds pages as well as items: arrow keys
+  choose, Enter opens; before you type it lists every page. `Ctrl+1` to `Ctrl+9` open the tabs. The setting "Sidebar labels" is gone with
+  the side bar.
 - **Also builds for Minecraft 26.4** (`gradlew build -Pmc=26.4`), from the same code as 26.2 and 26.3: what is called differently there is in `src/mc26.4/rules.txt`, the few other
   places carry a mark (`#mc26.4`, `#mc<26.4`; the marks are explained in `build.gradle`). Everything is as before, the forge helper still lies under the tooltip. Tested without the game.
 

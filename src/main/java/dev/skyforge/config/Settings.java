@@ -63,7 +63,7 @@ public final class Settings {
 	public int accent = DEFAULT_ACCENT;
 	public String size = SIZE_NORMAL;
 	public String effects = FX_MINIMAL;
-	/** Seitenleiste mit Namen (ausgeklappt) statt nur Symbolen. */
+	/** Ohne Wirkung seit 15.12.2026 (Reiter statt Seitenleiste); bleibt, damit alte Dateien lesbar sind. */
 	public boolean sidebarExpanded = false;
 	/** Assistent-Spalte offen (wenn Platz ist). */
 	public boolean assistantOpen = true;

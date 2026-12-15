@@ -1,5 +1,6 @@
 package dev.skyforge.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.skyforge.forge.ForgeItem;
 import dev.skyforge.gui.page.ForgeFmt;
 import dev.skyforge.ui.Palette;
@@ -10,39 +11,43 @@ import dev.skyforge.ui.overlay.Overlay;
 import dev.skyforge.ui.widget.Ctx;
 import dev.skyforge.ui.widget.ItemIcon;
 import dev.skyforge.ui.widget.Widget;
+import net.minecraft.client.input.KeyEvent;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
-/** Treffer der Kopfzeilen-Suche unter dem Suchfeld: picture, name, kind, tier. Enter öffnet den ersten. */
+/**
+ * What the header's search finds: pages first, then items. Nothing typed yet (Ctrl+K): every page. Arrow keys choose, Enter or a
+ * click opens.
+ */
 final class SearchResults extends Overlay {
-	private static final int ROW = 22, MAX = 8, W = 280;
+	private static final int ROW = 22, MAX = 9, W = 300;
+
+	/** A page or an item (the other is null), its texts cut to the width. */
+	private record Row(DashboardPage page, ForgeItem hit, String name, String note, String right) {}
+
 	private final Rect anchor;
-	private final Consumer<String> openItem;
-	private final List<ForgeItem> hits = new ArrayList<>();
-	private final List<String[]> texts = new ArrayList<>(); // Name, ID, Attribut (gekürzt)
-	private int total;
-	private int pressed = -1;
+	private final BiConsumer<DashboardPage, String> open;
+	private List<DashboardPage> pages = List.of();
+	private List<ForgeItem> hits = List.of();
+	private final List<Row> rows = new ArrayList<>();
+	private int total, selected, pressed = -1;
 	private Rect screen = Rect.ZERO;
 
-	SearchResults(Rect anchor, Consumer<String> openItem) {
+	/** {@code open}: the page and its argument (the ID), or null. */
+	SearchResults(Rect anchor, BiConsumer<DashboardPage, String> open) {
 		this.anchor = anchor;
-		this.openItem = openItem;
+		this.open = open;
 	}
 
-	/** Neue Treffer (nur bei Texteingabe, nicht pro Frame). */
-	void set(List<ForgeItem> all, String query) {
-		hits.clear();
-		texts.clear();
+	/** New results (only when something is typed, not per frame). */
+	void set(List<DashboardPage> pages, List<ForgeItem> all) {
+		this.pages = pages.subList(0, Math.min(MAX, pages.size()));
 		total = all.size();
-		for (int i = 0; i < Math.min(MAX, all.size()); i++) hits.add(all.get(i));
+		hits = List.copyOf(all.subList(0, Math.min(MAX - this.pages.size(), all.size())));
+		selected = 0;
 		layoutRows();
-	}
-
-	private int height() {
-		int rows = Math.max(1, hits.size());
-		return 8 + rows * ROW + (total > hits.size() ? 16 : 0);
 	}
 
 	@Override
@@ -53,22 +58,41 @@ final class SearchResults extends Overlay {
 
 	private void layoutRows() {
 		int w = Math.max(anchor.w(), W);
-		int x = Math.max(screen.x() + 4, anchor.right() - w);
-		b = new Rect(x, anchor.bottom() + 4, w, height());
-		texts.clear();
-		int nameW = w - 16 - 16 - 8 - 40;
+		int x = Math.max(screen.x() + 4, Math.min(anchor.x(), screen.right() - w - 4));
+		int n = Math.max(1, pages.size() + hits.size());
+		b = new Rect(x, anchor.bottom() + 4, w, 8 + n * ROW + (total > hits.size() ? 16 : 0));
+		rows.clear();
+		int nameW = w - 16 - 16 - 8 - 44;
+		for (DashboardPage p : pages) {
+			int tab = DashboardPage.tabs().indexOf(p);
+			String right = tab >= 0 ? "Ctrl+" + (tab + 1) : "Page";
+			rows.add(new Row(p, null, p.label, Typo.fit(p.purpose, nameW - Typo.width(p.label, Typo.Role.BODY) - 8, Typo.Role.MUTED), right));
+		}
 		for (ForgeItem s : hits) {
 			String name = Typo.fit(s.name(), nameW / 2 + 20, Typo.Role.BODY);
-			String attr = Typo.fit(ForgeFmt.kind(s), nameW - Typo.width(name, Typo.Role.BODY) - 8, Typo.Role.MUTED);
-			texts.add(new String[] {name, ForgeFmt.tier(s.tier()), attr});
+			rows.add(new Row(null, s, name, Typo.fit(ForgeFmt.kind(s), nameW - Typo.width(name, Typo.Role.BODY) - 8, Typo.Role.MUTED), ForgeFmt.tier(s.tier())));
 		}
+	}
+
+	private void choose(Ctx x, int i) {
+		if (i < 0 || i >= rows.size()) return;
+		Row r = rows.get(i);
+		x.overlays.close(this);
+		if (r.page() != null) open.accept(r.page(), null);
+		else open.accept(DashboardPage.ITEM, r.hit().id());
 	}
 
 	@Override
 	public boolean confirmKey(Ctx x) {
-		if (hits.isEmpty()) return true;
-		x.overlays.close(this);
-		openItem.accept(hits.get(0).id());
+		choose(x, selected);
+		return true;
+	}
+
+	@Override
+	public boolean key(Ctx x, KeyEvent e) {
+		int d = e.key() == InputConstants.KEY_DOWN ? 1 : e.key() == InputConstants.KEY_UP ? -1 : 0;
+		if (d == 0) return false;
+		if (!rows.isEmpty()) selected = Math.floorMod(selected + d, rows.size());
 		return true;
 	}
 
@@ -84,7 +108,7 @@ final class SearchResults extends Overlay {
 
 	private int indexAt(double my) {
 		int i = (int) Math.floor((my - b.y() - 4) / ROW);
-		return i >= 0 && i < hits.size() ? i : -1;
+		return i >= 0 && i < rows.size() ? i : -1;
 	}
 
 	@Override
@@ -97,10 +121,7 @@ final class SearchResults extends Overlay {
 	@Override
 	public void mouseUp(Ctx x, double mx, double my, int button) {
 		int i = indexAt(my);
-		if (i >= 0 && i == pressed) {
-			x.overlays.close(this);
-			openItem.accept(hits.get(i).id());
-		}
+		if (i >= 0 && i == pressed) choose(x, i);
 		pressed = -1;
 	}
 
@@ -111,31 +132,33 @@ final class SearchResults extends Overlay {
 		x.c.shadow(b.x(), b.y(), b.w(), b.h(), Ui.R_CONTROL + 2, 10, 4, Math.max(Palette.theme().shadow(), 0x30000000));
 		x.c.round(b, Ui.R_CONTROL + 2, Palette.raised());
 		x.c.outline(b, Ui.R_CONTROL + 2, x.c.hair(), Palette.line());
-		if (hits.isEmpty()) {
-			x.c.text("No item matches", b.x() + Ui.S12, b.y() + 4 + (ROW - 7) / 2, Typo.Role.MUTED, Palette.text2());
+		if (rows.isEmpty()) {
+			x.c.text("Nothing matches", b.x() + Ui.S12, b.y() + 4 + (ROW - 7) / 2, Typo.Role.MUTED, Palette.text2());
 		}
 		int hover = x.hover == this ? indexAt(x.mouseY) : -1;
-		for (int i = 0; i < hits.size(); i++) {
+		for (int i = 0; i < rows.size(); i++) {
 			Rect row = new Rect(b.x() + 4, b.y() + 4 + i * ROW, b.w() - 8, ROW);
-			if (i == hover) x.c.round(row, Ui.R_SMALL, Palette.hover());
-			else if (i == 0 && hover < 0) x.c.round(row, Ui.R_SMALL, Palette.accentSoft()); // Enter öffnet diesen
+			if (i == selected) x.c.round(row, Ui.R_SMALL, Palette.accentSoft()); // Enter opens this one
+			else if (i == hover) x.c.round(row, Ui.R_SMALL, Palette.hover());
 		}
-		// Symbole nach den Flächen, Text zuletzt
-		for (int i = 0; i < hits.size(); i++) {
-			ItemIcon.draw(x, hits.get(i), new Rect(b.x() + 8, b.y() + 4 + i * ROW + 3, 16, 16));
+		// pictures after the surfaces, text last
+		for (int i = 0; i < rows.size(); i++) {
+			Row r = rows.get(i);
+			int py = b.y() + 4 + i * ROW + 3;
+			if (r.page() != null) AppIcons.draw(x.c, r.page(), b.x() + 8, py, 16);
+			else ItemIcon.draw(x, r.hit(), new Rect(b.x() + 8, py, 16, 16));
 		}
-		for (int i = 0; i < hits.size(); i++) {
-			String[] t3 = texts.get(i);
+		for (int i = 0; i < rows.size(); i++) {
+			Row r = rows.get(i);
 			int ty = b.y() + 4 + i * ROW + (ROW - 7) / 2;
 			int tx = b.x() + 8 + 16 + 8;
-			x.c.text(t3[0], tx, ty, Typo.Role.BODY, Palette.text1());
-			int nw = Typo.width(t3[0], Typo.Role.BODY);
-			x.c.text(t3[2], tx + nw + 8, ty, Typo.Role.MUTED, Palette.text2());
-			int iw = Typo.width(t3[1], Typo.Role.MUTED);
-			x.c.text(t3[1], b.right() - 8 - iw, ty, Typo.Role.MUTED, ItemIcon.tierColor(hits.get(i).tier()));
+			x.c.text(r.name(), tx, ty, Typo.Role.BODY, Palette.text1());
+			x.c.text(r.note(), tx + Typo.width(r.name(), Typo.Role.BODY) + 8, ty, Typo.Role.MUTED, Palette.text2());
+			x.c.text(r.right(), b.right() - 8 - Typo.width(r.right(), Typo.Role.MUTED), ty, Typo.Role.MUTED,
+					r.page() != null ? Palette.text2() : ItemIcon.tierColor(r.hit().tier()));
 		}
 		if (total > hits.size()) {
-			x.c.text((total - hits.size()) + " more – open the Items page", b.x() + Ui.S12, b.bottom() - 13, Typo.Role.MUTED, Palette.text3());
+			x.c.text((total - hits.size()) + " more – open the Items page", b.x() + Ui.S12, b.bottom() - 13, Typo.Role.MUTED, Palette.text2());
 		}
 		x.c.popAlpha();
 	}
